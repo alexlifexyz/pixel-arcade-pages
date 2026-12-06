@@ -207,18 +207,24 @@
       if (!item) return;
       var row = document.createElement("div");
       if (item.type === "guide") {
-        row.className = "cheats-item is-guide";
+        row.className = "cheats-item is-guide-link";
+        row.setAttribute("data-cheat-id", item.id);
         var infoG = document.createElement("div");
         infoG.className = "info";
         var nameG = document.createElement("span");
         nameG.className = "name";
-        nameG.textContent = item.name || "";
-        var bodyG = document.createElement("span");
-        bodyG.className = "cheats-guide-body";
-        bodyG.textContent = item.desc || "";
+        nameG.textContent = item.name || "图文攻略";
+        var descG = document.createElement("span");
+        descG.className = "desc";
+        descG.textContent = item.shortDesc || "点击展开独立窗口查看详细过关路线";
         infoG.appendChild(nameG);
-        infoG.appendChild(bodyG);
+        infoG.appendChild(descG);
+        var btnG = document.createElement("button");
+        btnG.type = "button";
+        btnG.className = "cheats-action-btn";
+        btnG.textContent = item.btnText || "查看攻略";
         row.appendChild(infoG);
+        row.appendChild(btnG);
         listEl.appendChild(row);
         return;
       }
@@ -290,9 +296,46 @@
     toast(cur ? "已开启该项攻略" : "已恢复原版难度");
   }
 
+  function closeCheatGuideModal() {
+    var sheet = $("cheat-guide-sheet");
+    if (sheet) sheet.hidden = true;
+  }
+
+  function openCheatGuideModal(item) {
+    if (!item) return;
+    injectBrandGuideStyles();
+    var sheet = $("cheat-guide-sheet");
+    if (!sheet) {
+      sheet = document.createElement("div");
+      sheet.id = "cheat-guide-sheet";
+      sheet.className = "modal";
+      sheet.hidden = true;
+      sheet.innerHTML =
+        '<div class="panel">' +
+          '<div class="panel-h"><span class="cg-title"></span><em class="panel-x" data-close-guide="1">×</em></div>' +
+          '<div class="cg-body"></div>' +
+          '<button type="button" class="panel-btn wide" data-close-guide="1">返回通关攻略</button>' +
+        '</div>';
+      document.body.appendChild(sheet);
+      sheet.addEventListener("click", function (ev) {
+        if (ev.target === sheet || ev.target.closest("[data-close-guide]")) {
+          closeCheatGuideModal();
+        }
+      });
+    }
+    var titleEl = sheet.querySelector(".cg-title");
+    var bodyEl = sheet.querySelector(".cg-body");
+    if (titleEl) titleEl.textContent = item.name || "过关攻略";
+    if (bodyEl) bodyEl.textContent = item.desc || "";
+    sheet.hidden = false;
+  }
+
   function toggleCheat(id) {
     var item = findCoreCheat(id);
-    if (item && item.type === "guide") return;
+    if (item && item.type === "guide") {
+      openCheatGuideModal(item);
+      return;
+    }
     if (item && item.type === "action") {
       if (!isAuthorFollowed()) {
         var mtA = window.xhs && window.xhs.miniTool;
@@ -392,13 +435,18 @@
       "#cheats-sheet .cheats-box.is-checked{background:var(--modal-accent,#e8473b);border-color:var(--modal-accent,#e8473b);box-shadow:none;color:var(--modal-accenttext,#ffffff);}" +
       "#cheats-sheet .cheats-action-btn{flex-shrink:0;height:30px;padding:0 11px;border:0;border-radius:10px;background:var(--modal-accent,#e8473b);color:var(--modal-accenttext,#ffffff);font:700 11.5px/1 PingFang SC,sans-serif;cursor:pointer;touch-action:manipulation;white-space:nowrap;}" +
       "#cheats-sheet .cheats-action-btn:active{filter:brightness(0.9);}" +
-      "#cheats-sheet .cheats-item.is-guide{cursor:default;flex-direction:column;align-items:stretch;margin-top:8px;padding:10px 11px;border-radius:10px;border:1px solid var(--modal-surfaceborder,rgba(255,255,255,0.12));background:var(--modal-surface,rgba(255,255,255,0.06));}" +
-      "#cheats-sheet .cheats-item.is-guide .info{padding-right:0;gap:5px;}" +
-      "#cheats-sheet .cheats-item.is-guide .name{color:var(--modal-text,#ffffff);font:700 12.5px/1.3 PingFang SC,sans-serif;}" +
-      "#cheats-sheet .cheats-guide-body{font:11.5px/1.6 PingFang SC,sans-serif;color:var(--modal-sub,#cbd5e1);white-space:pre-line;}" +
+      "#cheats-sheet .cheats-item.is-guide-link .name{color:var(--modal-text,#ffffff);}" +
+      "#cheat-guide-sheet{z-index:48;}" +
+      "#cheat-guide-sheet .panel-h{padding-right:34px;line-height:1.35;}" +
+      "#cheat-guide-sheet .cg-body{font:13px/1.68 PingFang SC,sans-serif;color:var(--modal-text,#f2f2f4);white-space:pre-line;word-break:break-word;background:var(--modal-surface,rgba(255,255,255,0.06));border:1px solid var(--modal-surfaceborder,rgba(255,255,255,0.12));border-radius:12px;padding:12px 13px;}" +
+      ".modal,#set-sheet,#cheats-sheet{box-sizing:border-box !important;padding:var(--xhs-modal-top,max(92px,calc(env(safe-area-inset-top,0px) + 58px))) 20px max(20px,calc(env(safe-area-inset-bottom,0px) + 14px)) !important;}" +
+      "body.is-land .modal,body.is-land #set-sheet,body.is-land #cheats-sheet,body.is-fullscreen .modal,body.is-fullscreen #set-sheet,body.is-fullscreen #cheats-sheet{padding:max(48px,calc(env(safe-area-inset-top,0px) + 42px)) 20px max(16px,calc(env(safe-area-inset-bottom,0px) + 10px)) !important;}" +
+      ".modal .panel{max-height:100% !important;overflow-y:auto !important;-webkit-overflow-scrolling:touch;}" +
+      ".panel-h .panel-x{right:-2px !important;top:-6px !important;width:38px !important;height:38px !important;z-index:2;}" +
       "@keyframes chipBreath{0%,100%{opacity:0.95;}50%{opacity:0.20;}}" +
       "@keyframes chipDotPulse{0%,100%{transform:scale3d(1,1,1);opacity:1;}50%{transform:scale3d(1.32,1.32,1);opacity:0.60;}}" +
       "@keyframes chipSheen{0%{transform:translate3d(-120%,0,0);opacity:0;}14%{opacity:0.86;}46%{transform:translate3d(260%,0,0);opacity:0;}100%{transform:translate3d(260%,0,0);opacity:0;}}" +
+      ".modal[hidden] .fn-card.is-unfollowed::after,#set-sheet[hidden] .fn-card.is-unfollowed::after,#cheats-sheet[hidden] .fn-card.is-unfollowed::after,#quick[hidden] .fn-card.is-unfollowed::after{animation:none !important;}" +
       "#chip-follow{position:relative;overflow:hidden;transform:translateZ(0);pointer-events:auto;display:inline-flex;align-items:center;height:22px;padding:0 9px;border:1px solid rgba(255,255,255,0.48);border-radius:11px;background:rgba(255,255,255,0.12);color:rgba(255,255,255,0.95);font:600 10.5px/1 PingFang SC,sans-serif;letter-spacing:0.3px;white-space:nowrap;transition:border-color .2s ease,background .2s ease;touch-action:manipulation;}" +
       "#chip-follow::before{content:'';position:absolute;inset:-1px;border-radius:11px;border:1px solid rgba(255,255,255,0.88);box-shadow:0 0 8px rgba(255,255,255,0.28);pointer-events:none;will-change:opacity;animation:chipBreath 2.2s ease-in-out infinite;}" +
       "#chip-follow::after{content:'';position:absolute;top:0;bottom:0;left:0;width:44%;background:linear-gradient(112deg,rgba(255,255,255,0) 18%,rgba(255,245,245,0.62) 50%,rgba(255,255,255,0) 82%);pointer-events:none;will-change:transform,opacity;animation:chipSheen 2.4s ease-in-out infinite;}" +
@@ -458,6 +506,24 @@
     var sEl = el.querySelector(".mg-step");
     if (tEl) tEl.textContent = titleText || "关注 Alex 游戏百宝箱";
     if (sEl) sEl.textContent = stepText || "1. 点击右上角「···」\n2. 点作者旁「关注」进主页";
+    el.style.top = "";
+    var arrowEl = el.querySelector(".mg-arrow");
+    if (arrowEl) arrowEl.style.right = "";
+    if (window.xhsBridge && typeof xhsBridge.getCapsuleRect === "function") {
+      xhsBridge.getCapsuleRect().then(function (capsule) {
+        if (!capsule || !(capsule.bottom > 0) || !(capsule.width > 0)) return;
+        var curEl = $("xhs-menu-guide");
+        if (!curEl) return;
+        curEl.style.top = (Math.round(capsule.bottom) + 8) + "px";
+        var curArrow = curEl.querySelector(".mg-arrow");
+        if (curArrow && capsule.left >= 0) {
+          var vw = document.documentElement.clientWidth || window.innerWidth || 390;
+          var dotCenterX = capsule.left + capsule.width * 0.27;
+          var arrowRight = Math.max(16, Math.min(180, Math.round(vw - dotCenterX - 12 - 6)));
+          curArrow.style.right = arrowRight + "px";
+        }
+      }).catch(function () {});
+    }
     el.hidden = false;
     setTimeout(function () {
       if (el) el.classList.add("is-show");
@@ -681,6 +747,139 @@
         "主页 200+ 款经典掌机，随时回来玩"
       ));
     }
+    syncModalSafeInset();
+    mountRewardSupport();
+  }
+
+  function syncModalSafeInset() {
+    if (!window.xhsBridge || typeof xhsBridge.getCapsuleRect !== "function") return;
+    xhsBridge.getCapsuleRect().then(function (capsule) {
+      if (!capsule || !(capsule.bottom > 0)) return;
+      var topPx = Math.max(92, Math.round(capsule.bottom + 14));
+      document.documentElement.style.setProperty("--xhs-modal-top", topPx + "px");
+    }).catch(function () {});
+  }
+
+  var rewardInFlight = false;
+  var closeRetentionArmed = false;
+  var rewardAvailableCache = false;
+  var keepScreenOnDone = false;
+
+  function ensureKeepScreenOn() {
+    if (keepScreenOnDone) return;
+    if (!window.xhsBridge || typeof xhsBridge.setKeepScreenOn !== "function") return;
+    keepScreenOnDone = true;
+    try { xhsBridge.setKeepScreenOn(true); } catch (_) {}
+  }
+
+  function armCloseRetention() {
+    if (closeRetentionArmed || !rewardAvailableCache) return;
+    if (!window.xhsBridge || typeof xhsBridge.setCloseRetentionEnabled !== "function") return;
+    closeRetentionArmed = true;
+    try {
+      xhsBridge.setCloseRetentionEnabled(true).then(function (res) {
+        if (!res || !res.ok) closeRetentionArmed = false;
+      }).catch(function () {
+        closeRetentionArmed = false;
+      });
+    } catch (_) {
+      closeRetentionArmed = false;
+    }
+  }
+
+  function triggerRewardAuthor() {
+    if (rewardInFlight) return;
+    if (!window.xhsBridge || typeof xhsBridge.rewardAuthor !== "function") {
+      toast("请在小红书新版客户端内打开");
+      return;
+    }
+    rewardInFlight = true;
+    releaseAll();
+    try {
+      xhsBridge.rewardAuthor({ timeoutMs: 15000 }).then(function (res) {
+        rewardInFlight = false;
+        scheduleAudioRevive(true);
+        if (res && res.ok) {
+          armCloseRetention();
+          toast("感谢您的支持，祝您玩得开心");
+        } else if (res && res.reason === "unavailable") {
+          toast("赞赏功能准备中，感谢心意");
+        } else {
+          toast("赞赏窗口已关闭");
+        }
+      }).catch(function () {
+        rewardInFlight = false;
+        scheduleAudioRevive(true);
+        toast("赞赏功能准备中，感谢心意");
+      });
+    } catch (_) {
+      rewardInFlight = false;
+      scheduleAudioRevive(true);
+    }
+  }
+
+  function createRewardSupportCard(cardId, descText) {
+    var rCard = document.createElement("div");
+    rCard.id = cardId;
+    rCard.className = "fn-card";
+    rCard.innerHTML =
+      '<div class="fn-card-info">' +
+        '<div class="fn-card-title">支持创作者</div>' +
+        '<div class="fn-card-desc">' + descText + '</div>' +
+      '</div>' +
+      '<button type="button" class="fn-card-btn" data-reward-author="1">赞赏支持</button>';
+    var btn = rCard.querySelector("[data-reward-author]");
+    if (btn) {
+      btn.addEventListener("click", function (ev) {
+        ev.stopPropagation();
+        triggerRewardAuthor();
+      });
+    }
+    return rCard;
+  }
+
+  function mountRewardSupport() {
+    window.HandheldReward = {
+      trigger: triggerRewardAuthor,
+      armRetention: armCloseRetention,
+      isAvailable: function () { return rewardAvailableCache; }
+    };
+    if (!window.xhsBridge || typeof xhsBridge.canReward !== "function") return;
+    xhsBridge.canReward().then(function (status) {
+      if (!status || !status.available) return;
+      rewardAvailableCache = true;
+      var targets = [
+        {
+          panel: document.querySelector("#set-sheet .panel"),
+          id: "reward-card-set",
+          beforeId: "fn-card-set",
+          desc: "喜欢这款怀旧掌机，可自愿赞赏支持更新维护"
+        },
+        {
+          panel: document.querySelector("#save-sheet .panel"),
+          id: "reward-card-save",
+          beforeId: "fn-card-save",
+          desc: "存档已稳妥保存，欢迎自愿赞赏支持维护"
+        },
+        {
+          panel: document.querySelector("#cheats-sheet .panel"),
+          id: "reward-card-cheats",
+          beforeId: "",
+          desc: "攻略助你畅快通关，欢迎自愿赞赏支持维护"
+        }
+      ];
+      targets.forEach(function (t) {
+        if (!t.panel || $(t.id)) return;
+        var card = createRewardSupportCard(t.id, t.desc);
+        var anchor = t.beforeId ? $(t.beforeId) : null;
+        if (anchor && anchor.parentNode === t.panel) {
+          t.panel.insertBefore(card, anchor);
+        } else {
+          t.panel.appendChild(card);
+        }
+      });
+      setTimeout(armCloseRetention, 25000);
+    }).catch(function () {});
   }
 
   function highlightSaveBrandCard() {
@@ -2751,10 +2950,19 @@
   }
 
   var inlineCoreReady = false;
+  var MODAL_PAUSE_IDS = ["set-sheet", "save-sheet", "cheats-sheet", "cheat-guide-sheet", "card-sheet", "quick", "reset-confirm-sheet"];
+
+  function isAnyModalOpen() {
+    for (var i = 0; i < MODAL_PAUSE_IDS.length; i++) {
+      var el = $(MODAL_PAUSE_IDS[i]);
+      if (el && !el.hidden) return true;
+    }
+    return false;
+  }
 
   function frameDraw() {
     try { pollGamepad(); } catch (_) {}
-    if (inlineCoreReady && window.HANDHELD_INLINE && core && typeof core.tick === "function") {
+    if (!rewardInFlight && (recorder || !isAnyModalOpen()) && inlineCoreReady && window.HANDHELD_INLINE && core && typeof core.tick === "function") {
       try { core.tick(); } catch (err0) {}
     }
     var src = null;
@@ -3163,6 +3371,7 @@
     } catch (err2) { toast("存储空间不足"); return; }
     renderSlots();
     highlightSaveBrandCard();
+    armCloseRetention();
     toast("已存入存档 " + n);
   }
 
@@ -3906,6 +4115,7 @@
     setInterval(pollCore, 300);
     syncCoreCheats();
     mountBrandGuideCards();
+    ensureKeepScreenOn();
     resize();
     bindGame();
     requestAnimationFrame(frameDraw);

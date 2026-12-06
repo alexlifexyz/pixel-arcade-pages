@@ -60,10 +60,12 @@
   var deckGamepadTimer = null;
   var frameDraws = 0;
   var pollTicks = 0;
-  var fastOn = false;
+  var speedMul = 1;
   var recorder = null;
+  var recStream = null;
   var recordChunks = [];
   var recordTimer = null;
+  var recordStartAt = 0;
 
   var game = findGame(qs.get('game')) || games[0] || null;
   var requestedMode = qs.get('mode');
@@ -777,43 +779,103 @@
     });
     var fastBtn = on('tool-fast', function () {
       if (!coreRef || typeof coreRef.setSpeed !== 'function') return;
-      fastOn = !fastOn;
-      coreRef.setSpeed(fastOn ? 3 : 1);
-      fastBtn.classList.toggle('active', fastOn);
-      toast(fastOn ? '3× 加速已开启' : '已恢复正常速度');
+      speedMul = speedMul === 1 ? 3 : (speedMul === 3 ? 8 : 1);
+      coreRef.setSpeed(speedMul);
+      var actual = typeof coreRef.getSpeedMultiplier === 'function' ? coreRef.getSpeedMultiplier() : speedMul;
+      fastBtn.classList.toggle('active', speedMul > 1);
+      fastBtn.textContent = speedMul === 1 ? '3× 加速' : (speedMul + '× 加速');
+      if (actual && actual !== speedMul) {
+        toast('当前内核倍速上限为 ' + actual + '×');
+      } else {
+        toast(speedMul > 1 ? (speedMul + '× 加速已开启') : '已恢复正常速度');
+      }
     });
     on('tool-record', toggleRecord);
   }
 
+  function cleanupRecordVideoTracks() {
+    if (!recStream) return;
+    try {
+      recStream.getTracks().forEach(function (t) {
+        if (t && t.kind === 'video') {
+          try { t.stop(); } catch (_) {}
+        }
+      });
+    } catch (_) {}
+    recStream = null;
+  }
+
+  function pickRecordMime() {
+    var list = [
+      'video/mp4;codecs=avc1.42E01E,mp4a.40.2',
+      'video/mp4;codecs=avc1.42E01E',
+      'video/mp4',
+      'video/webm;codecs=vp9,opus',
+      'video/webm;codecs=vp8,opus',
+      'video/webm'
+    ];
+    if (!window.MediaRecorder || typeof window.MediaRecorder.isTypeSupported !== 'function') return '';
+    for (var i = 0; i < list.length; i++) {
+      if (window.MediaRecorder.isTypeSupported(list[i])) return list[i];
+    }
+    return '';
+  }
+
   function toggleRecord() {
     if (recorder && recorder.state === 'recording') { recorder.stop(); return; }
-    if (!window.MediaRecorder || !fullCanvas.captureStream) return toast('当前浏览器不支持网页录屏');
+    var targetCanvas = (mode === 'deck' || !fullCanvas || !fullCanvas.width)
+      ? (coreRef && typeof coreRef.source === 'function' ? coreRef.source() : null)
+      : fullCanvas;
+    if (!window.MediaRecorder || !targetCanvas || typeof targetCanvas.captureStream !== 'function') {
+      return toast('当前浏览器或画面不支持网页录屏', 'error');
+    }
     try {
-      var stream = fullCanvas.captureStream(30);
+      ensureAudioActive();
+      cleanupRecordVideoTracks();
+      var stream = targetCanvas.captureStream(30);
       if (coreRef && typeof coreRef.connectRecordingAudio === 'function') {
         var track = coreRef.connectRecordingAudio();
-        if (track && stream.addTrack) stream.addTrack(track);
+        if (track && track.readyState !== 'ended' && stream.addTrack) stream.addTrack(track);
       }
-      var mime = MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported('video/webm')
-        ? { mimeType: 'video/webm' } : undefined;
+      recStream = stream;
+      var mimeStr = pickRecordMime();
+      var opts = mimeStr ? { mimeType: mimeStr, videoBitsPerSecond: 3500000 } : undefined;
       recordChunks = [];
-      recorder = new MediaRecorder(stream, mime);
+      recorder = opts ? new MediaRecorder(stream, opts) : new MediaRecorder(stream);
       recorder.ondataavailable = function (e) { if (e.data && e.data.size) recordChunks.push(e.data); };
       recorder.onstop = function () {
-        if (recordTimer) { clearTimeout(recordTimer); recordTimer = null; }
-        var blob = new Blob(recordChunks, { type: 'video/webm' });
-        var a = document.createElement('a');
-        a.href = URL.createObjectURL(blob);
-        a.download = (game ? game.id : 'game') + '-59s.webm';
-        a.click();
-        toast('录屏已保存');
+        if (recordTimer) { clearInterval(recordTimer); recordTimer = null; }
+        cleanupRecordVideoTracks();
+        var btnRec = document.getElementById('tool-record');
+        if (btnRec) { btnRec.classList.remove('active'); btnRec.textContent = '59s 录屏'; }
+        var finalMime = (recorder && recorder.mimeType) || mimeStr || 'video/webm';
+        var ext = finalMime.indexOf('mp4') !== -1 ? 'mp4' : 'webm';
+        var blob = new Blob(recordChunks, { type: finalMime });
+        var fname = (game ? game.id : 'game') + '-59s.' + ext;
+        recorder = null;
+        if (window.WEB_PLAYER_STUDIO && typeof window.WEB_PLAYER_STUDIO.onRecorded === 'function') {
+          window.WEB_PLAYER_STUDIO.onRecorded(blob, fname);
+        } else {
+          var a = document.createElement('a');
+          a.href = URL.createObjectURL(blob);
+          a.download = fname;
+          a.click();
+          toast('录屏已保存', 'success');
+        }
       };
-      recorder.start();
-      toast('录屏中，59 秒自动结束，再点一次可提前停止');
-      recordTimer = setTimeout(function () {
-        if (recorder && recorder.state === 'recording') recorder.stop();
-      }, 59000);
-    } catch (err) { toast('录屏启动失败: ' + err.message); }
+      recordStartAt = Date.now();
+      recorder.start(250);
+      var btnRec = document.getElementById('tool-record');
+      if (btnRec) { btnRec.classList.add('active'); btnRec.textContent = '停止 59s'; }
+      toast('录屏中（59 秒自动结束，再点一次可提前停止）');
+      recordTimer = setInterval(function () {
+        var elapsed = Date.now() - recordStartAt;
+        var rem = Math.max(0, Math.ceil((59000 - elapsed) / 1000));
+        var b = document.getElementById('tool-record');
+        if (b) b.textContent = '停止 ' + rem + 's';
+        if (elapsed >= 59000 && recorder && recorder.state === 'recording') recorder.stop();
+      }, 250);
+    } catch (err) { toast('录屏启动失败: ' + err.message, 'error'); }
   }
 
   // 9. 浏览器全屏
@@ -857,6 +919,10 @@
     getBridge: function () { return bridge; },
     frame: frame,
     saveManager: SaveManager,
+    ensureAudioActive: ensureAudioActive,
+    toast: toast,
+    toggleRecord: toggleRecord,
+    getSpeed: function () { return speedMul; },
     diagnose: function () {
       return {
         mode: mode,

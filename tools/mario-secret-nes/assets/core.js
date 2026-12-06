@@ -30,6 +30,8 @@
   let romSourceBase64 = "";
   let rawOrigBase64 = "";      // 未经补丁的原始 ROM，原地重建时用它重走一遍开机
   let pendingTourReg = null;   // 地址栏写不进去时的备用站点（容器可能锁住 location）
+  let currentTourStop = null;  // 当前巡游站点 { w, a }，非巡游模式为 null
+  let cheatPackOn = false;     // 水下秘境装备补给开关状态
 
   // ROM 补丁：不改地形表结构，只拨两根「指针」，让引擎自己按原生流程加载水下关卡
   // 0x1CCC = $9CBC  World1Areas[0]，1-1 的 AreaPointer：0x25(地面) -> 0x01(7-2 的水下区域)
@@ -445,6 +447,7 @@
             if (dead) toast("这一面在真机上也跑不动，翻过去也一样，继续下一面吧");
           } else if (plain) {
             secretMode = false;
+            currentTourStop = null;
             hideTourBar();
           } else {
             enterSecretWorld(false);
@@ -701,6 +704,117 @@
         return;
       }
       jumpToWaterWorld(w, a, name);
+    },
+
+    getCheats: function() {
+      const tourIdx = currentTourStop ? tourIndex(currentTourStop.w, currentTourStop.a) : -1;
+      const tourDesc = tourIdx >= 0
+        ? ("当前：第 " + (tourIdx + 1) + "/" + TOUR_STOPS.length + " 站 · " + glitchName(currentTourStop.w, currentTourStop.a))
+        : (TOUR_STOPS.length + " 个精选坏世界，自动跳过黑屏");
+      return [
+        {
+          id: "secret_pack",
+          name: "水下秘境装备补给",
+          desc: "开启火焰花、轻盈高跳与绿蘑菇护身",
+          active: !!cheatPackOn
+        },
+        {
+          id: "jump_minus1",
+          type: "action",
+          btnText: "潜入 -1",
+          name: "重潜水下负一关 · WORLD -1",
+          desc: "直达隐藏第 9 关水下负一关",
+          okText: "已潜入隐藏第 9 关 · 水下负一关秘境"
+        },
+        {
+          id: "jump_pink",
+          type: "action",
+          btnText: "直达 O-3",
+          name: "直达 · 粉红拼图（坏世界 O-3）",
+          desc: "第 21 站：绿城堡配洋红平台奇景",
+          okText: "正在前往粉红拼图（坏世界 O-3）…"
+        },
+        {
+          id: "tour_next",
+          type: "action",
+          btnText: tourIdx >= 0 ? "下一站" : "开始巡游",
+          name: "秘境巡游 · 下一站（共 " + TOUR_STOPS.length + " 站）",
+          desc: tourDesc,
+          okText: "正在翻阅坏世界站点…"
+        },
+        {
+          id: "tour_prev",
+          type: "action",
+          btnText: "上一站",
+          name: "秘境巡游 · 上一站",
+          desc: "返回 59 站坏世界上一关",
+          okText: "正在翻回上一站…"
+        },
+        {
+          id: "jump_world1",
+          type: "action",
+          btnText: "回 1-1",
+          name: "重玩原版 · 1-1 经典平原",
+          desc: "退出秘境，回到 1985 原版 1-1",
+          okText: "正在回到原版 1-1 经典平原…"
+        },
+        {
+          id: "guide_secret",
+          type: "guide",
+          btnText: "巡游手册",
+          name: "水下秘境与坏世界巡游手册",
+          shortDesc: "水下操作、终点彩蛋与坏世界说明",
+          desc: "1. 水下负一关（WORLD -1）：原版 7-2 水下数据，方向键左右游，A 往上游，B 加速；游到最右出口水管会进入「秘境终章」。\n2. 坏世界巡游（共 59 站）：关卡编号越过 8 后，引擎越界读取表外数据长出 256 个世界。本攻略已筛除黑屏卡死面，保留 59 个可玩奇景，遇到个别真机异常面会自动跳过。\n3. 粉红拼图（坏世界 O-3）：第 21 站最具代表性的拼图关卡，可直接点击「直达 O-3」跳转。"
+        }
+      ];
+    },
+
+    setCheat: function(idOrBool, on) {
+      if (typeof idOrBool === "boolean" || idOrBool === "secret_pack") {
+        const val = (typeof idOrBool === "boolean") ? idOrBool : !!on;
+        cheatPackOn = val;
+        setGuideNotes(val);
+        return cheatPackOn;
+      }
+      if (!on) return false;
+      if (idOrBool === "jump_minus1") {
+        resetToSecret();
+        return { ok: true, msg: "已潜入隐藏第 9 关 · 水下负一关秘境" };
+      }
+      if (idOrBool === "jump_pink") {
+        goGlitch(23, 2, 0);
+        return { ok: true, msg: "正在前往粉红拼图（坏世界 O-3）…" };
+      }
+      if (idOrBool === "tour_next") {
+        if (!currentTourStop) {
+          goGlitch(TOUR_STOPS[0][0], TOUR_STOPS[0][1], 0);
+          return { ok: true, msg: "开始巡游：第 1/" + TOUR_STOPS.length + " 站 · " + glitchName(TOUR_STOPS[0][0], TOUR_STOPS[0][1]) };
+        }
+        const nextN = neighborReg(currentTourStop.w, currentTourStop.a, 1);
+        if (nextN.edge) {
+          return { ok: false, msg: "已经是最后一站了（第 " + TOUR_STOPS.length + "/" + TOUR_STOPS.length + " 站）" };
+        }
+        const nextIdx = tourIndex(nextN.w, nextN.a);
+        goGlitch(nextN.w, nextN.a, 0);
+        return { ok: true, msg: "第 " + (nextIdx + 1) + "/" + TOUR_STOPS.length + " 站 · " + glitchName(nextN.w, nextN.a) };
+      }
+      if (idOrBool === "tour_prev") {
+        if (!currentTourStop) {
+          return { ok: false, msg: "当前未在巡游中，请先点击「开始巡游」" };
+        }
+        const prevN = neighborReg(currentTourStop.w, currentTourStop.a, -1);
+        if (prevN.edge) {
+          return { ok: false, msg: "已经是第一站了（第 1/" + TOUR_STOPS.length + " 站）" };
+        }
+        const prevIdx = tourIndex(prevN.w, prevN.a);
+        goGlitch(prevN.w, prevN.a, 0);
+        return { ok: true, msg: "第 " + (prevIdx + 1) + "/" + TOUR_STOPS.length + " 站 · " + glitchName(prevN.w, prevN.a) };
+      }
+      if (idOrBool === "jump_world1") {
+        window.GGEMU_CORE.restartOriginal();
+        return { ok: true, msg: "正在回到原版 1-1 经典平原…" };
+      }
+      return false;
     }
   };
 
@@ -912,6 +1026,7 @@
   function enterGlitchWorld(w, a, announce) {
     if (!nes || !nes.cpu || !nes.cpu.mem) return;
     secretMode = false;
+    currentTourStop = { w: w, a: a };
     endingShown = false;
     isPaused = false;
     hideEnding();
@@ -1018,6 +1133,7 @@
     setGuideNotes(true);
     hideTourBar();
     secretMode = true;
+    currentTourStop = null;
     endingShown = false;
     isPaused = false;
     hideEnding();
@@ -1359,23 +1475,4 @@
   }
 
   bindGuide();
-})();
-
-/* V21_CHEATS_ADAPTER */
-(function () {
-  var c = (typeof window !== 'undefined' && window.GGEMU_CORE) || (typeof module !== 'undefined' && module.exports);
-  if (!c) return;
-  var _origSetCheat = typeof c.setCheat === 'function' ? c.setCheat : null;
-  var _stateOn = false;
-  c.getCheats = function () {
-    var cur = _stateOn;
-    return [{ id: 'secret_pack', name: '水下秘境装备补给', desc: '开启火焰花、轻盈高跳与星星护身，畅游隐藏秘境', active: !!cur }];
-  };
-  c.setCheat = function (idOrBool, on) {
-    var val = (typeof idOrBool === 'boolean') ? idOrBool : !!on;
-    _stateOn = val;
-    var on = val;
-    if (c.setGuideNotes) c.setGuideNotes(on);
-    return _stateOn;
-  };
 })();

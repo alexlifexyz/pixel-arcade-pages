@@ -9,8 +9,13 @@
   :root { color-scheme: dark; }
   [hidden] { display: none !important; }
   * { box-sizing: border-box; }
-  body {
+  html, body {
     margin: 0;
+    height: 100%;
+    overflow: hidden;
+    overscroll-behavior: none;
+  }
+  body {
     background: #0b0c10;
     color: #16161c;
     touch-action: manipulation;
@@ -295,6 +300,8 @@
     justify-content: center;
     background: rgba(0,0,0,0.55);
     padding: 0 20px;
+    overscroll-behavior: contain;
+    touch-action: none;
   }
   .modal .panel {
     width: 100%;
@@ -472,7 +479,7 @@
     filter: brightness(0.9);
   }
 
-  /* 通关攻略二级独立弹窗 */
+  /* 通关攻略二级独立弹窗：固定顶栏防压系统胶囊 + 仅列表内部滚动防穿透 */
   #cheats-sheet {
     position: fixed;
     top: 0; right: 0; bottom: 0; left: 0;
@@ -482,6 +489,22 @@
     align-items: center;
     justify-content: center;
     background: rgba(0,0,0,0.55);
+    box-sizing: border-box;
+    padding: max(96px, calc(env(safe-area-inset-top, 0px) + 60px)) 20px max(20px, calc(env(safe-area-inset-bottom, 0px) + 16px));
+    overscroll-behavior: contain;
+    touch-action: none;
+  }
+  #cheats-sheet.modal .panel {
+    display: flex;
+    flex-direction: column;
+    max-height: min(72vh, calc(100% - 8px)) !important;
+    overflow: hidden !important;
+  }
+  #cheats-sheet .panel-h,
+  #cheats-sheet .cheats-follow-card,
+  #cheats-sheet .cheats-footnote,
+  #cheats-sheet .fn-card {
+    flex-shrink: 0;
   }
   .cheats-follow-card {
     background: var(--modal-surface, rgba(255,255,255,0.06));
@@ -522,6 +545,13 @@
   .cheats-list {
     display: flex;
     flex-direction: column;
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior: contain;
+    touch-action: pan-y;
+    padding-right: 2px;
   }
   .cheats-item {
     display: flex;

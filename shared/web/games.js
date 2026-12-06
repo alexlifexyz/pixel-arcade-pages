@@ -1,7 +1,7 @@
 // shared/web/games.js
 // 网页播放器游戏清单：由 shared/web/sync_games.py 扫描 tools/ 自动生成，请勿手工编辑。
 // 判据：tools/<id>/ 同时有 index.html 与 assets/core.js；新增或删除工程后重新运行同步脚本。
-// 共 238 款。
+// 共 242 款。
 window.WEB_GAMES = [
   {
     "id": "1943-nes",
@@ -1222,6 +1222,13 @@ window.WEB_GAMES = [
     "desc": "洛克人3 · FC/NES"
   },
   {
+    "id": "rockman4-nes",
+    "title": "洛克人4",
+    "platform": "FC/NES",
+    "category": "console",
+    "desc": "洛克人4 · FC/NES"
+  },
+  {
     "id": "rollergames-nes",
     "title": "暴力溜冰",
     "platform": "FC/NES",
@@ -1401,6 +1408,13 @@ window.WEB_GAMES = [
     "desc": "蜘蛛侠GBC · GBC"
   },
   {
+    "id": "spiderman-mysterio-cn-gba",
+    "title": "蜘蛛侠神秘客中文版",
+    "platform": "GBA",
+    "category": "handheld",
+    "desc": "蜘蛛侠神秘客中文版 · GBA"
+  },
+  {
     "id": "spiderman-mysterio-gba",
     "title": "蜘蛛侠：神秘客",
     "platform": "GBA",
@@ -1413,6 +1427,20 @@ window.WEB_GAMES = [
     "platform": "FC/NES",
     "category": "console",
     "desc": "蜘蛛侠：邪恶六人组 · FC/NES"
+  },
+  {
+    "id": "spiderman-six-cn-nes",
+    "title": "蜘蛛侠六邪回归中文版",
+    "platform": "FC/NES",
+    "category": "console",
+    "desc": "蜘蛛侠六邪回归中文版 · FC/NES"
+  },
+  {
+    "id": "spiderman2-cn-gbc",
+    "title": "蜘蛛侠2邪恶六人组中文",
+    "platform": "GBC",
+    "category": "handheld",
+    "desc": "蜘蛛侠2邪恶六人组中文 · GBC"
   },
   {
     "id": "spiderman2-gba",

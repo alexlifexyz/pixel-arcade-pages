@@ -9,5 +9,6 @@ window.GGEMU_CONFIG = {
   "recordMaxBytes": 1572864,
   "recordMaxMs": 10000,
   "recordFsMaxMs": 59000,
-  "recordFsMaxBytes": 33554432
+  "recordFsMaxBytes": 33554432,
+  "rewardEnabled": "auto"
 };
