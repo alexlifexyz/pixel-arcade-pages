@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>F1 极速发车反应</title>
+  <link rel="stylesheet" href="./assets/style.css" />
+</head>
+<body>
+  <div id="app">
+    <!-- 顶部安全区下方座舱控制栏（顶部 0~58px 原生胶囊区绝对纯净留空） -->
+    <header class="cockpit-header" id="cockpit-header">
+      <div class="header-row-top">
+        <div class="brand-mark">
+          <span class="brand-f1">F1</span>
+          <span class="brand-name">极速发车</span>
+          <span class="brand-tag">PADDOCK</span>
+        </div>
+        <div class="header-actions">
+          <button type="button" class="ctrl-btn ctrl-btn-gold" id="btn-rank">排行榜</button>
+          <button type="button" class="ctrl-btn" id="btn-license">执照</button>
+          <button type="button" class="ctrl-btn btn-rec" id="btn-record">录屏</button>
+          <button type="button" class="ctrl-btn" id="btn-sound">声音</button>
+        </div>
+      </div>
+
+      <div class="header-row-sub">
+        <div class="seg-group" id="challenge-mode-tabs">
+          <button type="button" class="seg-btn active" id="tab-mode-single">单次</button>
+          <button type="button" class="seg-btn" id="tab-mode-series">5连发</button>
+        </div>
+        <div class="seg-group" id="control-mode-tabs">
+          <button type="button" class="seg-btn active" id="tab-ctrl-launch">弹射起步</button>
+          <button type="button" class="seg-btn" id="tab-ctrl-tap">极速拍停</button>
+        </div>
+        <div class="pb-chip">
+          <span class="pb-label">最佳</span>
+          <span class="pb-val" id="stat-best-main">--</span>
+        </div>
+      </div>
+    </header>
+
+    <!-- 全屏 Canvas F1 围场座舱主舞台 -->
+    <main class="stage-container">
+      <canvas id="stage-canvas"></canvas>
+    </main>
+
+    <!-- 结算快捷操作浮条（测出成绩后出现，直达打榜/车手执照） -->
+    <div class="result-quick-bar" id="result-quick-bar">
+      <button type="button" class="rq-btn rq-btn-rank" id="btn-result-rank">看排行榜</button>
+      <button type="button" class="rq-btn rq-btn-card" id="btn-result-license">晒车手执照</button>
+      <button type="button" class="rq-btn rq-btn-again" id="btn-result-again">再测一次</button>
+    </div>
+
+    <!-- 底部常驻品牌名片（方案 A+ 主页入口） -->
+    <footer class="bottom-footer" id="bottom-footer">
+      <div class="nudge-card" id="follow-nudge-card">
+        <div class="nudge-left">
+          <div class="nudge-title">Alex 游戏百宝箱 · 200+ 经典合集</div>
+          <div class="nudge-sub">怀旧掌机与手速挑战持续上新 · 点进主页畅玩</div>
+        </div>
+        <button type="button" class="nudge-btn" id="btn-nudge-open">进主页</button>
+      </div>
+    </footer>
+  </div>
+
+  <!-- 围场四榜排行榜弹窗（日榜 / 周榜 / 月榜 / 全年榜） -->
+  <div class="modal-overlay" id="rank-modal">
+    <div class="modal-box modal-box-rank">
+      <div class="modal-head">
+        <div class="modal-title">F1 围场极速排行榜</div>
+        <button type="button" class="modal-cls" id="btn-close-rank-modal" aria-label="关闭">×</button>
+      </div>
+      <div class="modal-body modal-body-rank">
+        <div class="rank-board-switch">
+          <button type="button" class="rank-board-btn active" data-board="1" id="btn-board-single">单次极限榜</button>
+          <button type="button" class="rank-board-btn" data-board="2" id="btn-board-series">5 连发均值榜</button>
+        </div>
+
+        <div class="rank-period-tabs" id="rank-period-tabs">
+          <button type="button" class="rank-period-tab active" data-period="day" id="rank-tab-day">日榜</button>
+          <button type="button" class="rank-period-tab" data-period="week" id="rank-tab-week">周榜</button>
+          <button type="button" class="rank-period-tab" data-period="month" id="rank-tab-month">月榜</button>
+          <button type="button" class="rank-period-tab" data-period="all" id="rank-tab-all">全年榜</button>
+        </div>
+
+        <div class="rank-my-summary" id="rank-my-summary">我的排位：正在加载...</div>
+
+        <div class="rank-list-body" id="rank-list-body">
+          <div class="rank-empty">正在读取围场实时排位...</div>
+        </div>
+
+        <div class="modal-actions rank-actions">
+          <button type="button" class="act-btn act-btn-save" id="btn-save-rank-poster">保存榜单图</button>
+          <button type="button" class="act-btn act-btn-share" id="btn-share-rank-poster">发笔记晒榜</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 720x960 超级车手执照战绩卡弹窗 -->
+  <div class="modal-overlay" id="license-modal">
+    <div class="modal-box">
+      <div class="modal-head">
+        <div class="modal-title">超级车手发车执照</div>
+        <button type="button" class="modal-cls" id="btn-close-license-modal" aria-label="关闭">×</button>
+      </div>
+      <div class="modal-body">
+        <img class="license-preview-img" id="license-card-preview" alt="车手执照预览" />
+        <div class="modal-actions">
+          <button type="button" class="act-btn act-btn-save" id="btn-save-license-card">保存相册</button>
+          <button type="button" class="act-btn act-btn-share" id="btn-share-license-card">发笔记晒卡</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 59s 录屏完成弹窗 -->
+  <div class="modal-overlay" id="video-modal">
+    <div class="modal-box">
+      <div class="modal-head">
+        <div class="modal-title">发车高光录屏 (59s 带音轨)</div>
+        <button type="button" class="modal-cls" id="btn-close-video-modal" aria-label="关闭">×</button>
+      </div>
+      <div class="modal-body">
+        <video class="video-preview" id="video-preview" controls playsinline webkit-playsinline></video>
+        <div class="modal-actions">
+          <a class="act-btn act-btn-save" id="btn-download-video" download="f1-reaction-59s.mp4">保存视频</a>
+          <button type="button" class="act-btn act-btn-share" id="btn-post-video">发视频笔记</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 方案 A+ 主页关注指引弹窗（严禁任何内联 onclick） -->
+  <div class="modal-overlay" id="follow-guide-modal">
+    <div class="modal-box">
+      <div class="modal-head">
+        <div class="modal-title">Alex 游戏百宝箱 · 200+ 合集</div>
+        <button type="button" class="modal-cls" id="btn-close-follow-modal" aria-label="关闭">×</button>
+      </div>
+      <div class="modal-body">
+        <div class="follow-guide-step-box">
+          <div class="fg-step-item">
+            <div class="fg-step-num">1</div>
+            <div class="fg-step-desc">点击屏幕右上角 <span class="fg-step-highlight">「···」</span> 菜单图标</div>
+          </div>
+          <div class="fg-step-item">
+            <div class="fg-step-num">2</div>
+            <div class="fg-step-desc">点作者头像旁的 <span class="fg-step-highlight">「关注」</span> 进主页畅玩全部 200+ 款经典合集</div>
+          </div>
+        </div>
+        <button type="button" class="act-btn act-btn-share act-btn-full" id="btn-ack-follow-modal">我知道了</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 轻量 Toast 反馈条 -->
+  <div class="toast-bar" id="toast-bar"></div>
+
+  <!-- 纯离线经典脚本按依赖顺序加载 -->
+  <script src="./assets/config.js"></script>
+  <script src="./assets/xhs-bridge.js"></script>
+  <script src="./assets/audio.js"></script>
+  <script src="./assets/recorder.js"></script>
+  <script src="./assets/license-card.js"></script>
+  <script src="./assets/leaderboard.js"></script>
+  <script src="./assets/follow-nudge.js"></script>
+  <script src="./assets/game.js"></script>
+</body>
+</html>

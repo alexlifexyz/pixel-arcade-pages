@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>桌面瀑布叠叠乐</title>
+  <link rel="icon" href="data:," />
+  <link rel="stylesheet" href="assets/style.css" />
+</head>
+<body>
+  <div id="app">
+    <canvas id="game-canvas"></canvas>
+
+    <!-- 顶部避让 HUD -->
+    <header id="top-hud">
+      <div class="hud-stats">
+        <div class="stat-pill">
+          <span class="stat-label">得分</span>
+          <span class="stat-value" id="val-score">0</span>
+        </div>
+        <div class="stat-pill">
+          <span class="stat-label">圆片</span>
+          <span class="stat-value" id="val-discs">60</span>
+        </div>
+      </div>
+      <div class="hud-actions">
+        <button class="hud-btn" id="btn-dex" type="button">图鉴</button>
+        <button class="hud-btn" id="btn-rank" type="button">战绩</button>
+        <button class="hud-btn" id="btn-rec" type="button">录屏</button>
+        <button class="hud-btn" id="btn-sound" type="button">静音</button>
+      </div>
+    </header>
+
+    <!-- 底部操作坞 -->
+    <footer id="bottom-dock">
+      <div class="energy-row">
+        <div class="energy-track">
+          <div class="energy-fill" id="energy-fill"></div>
+        </div>
+        <span class="energy-text" id="energy-text">能量 45%</span>
+      </div>
+      <div class="dock-btns">
+        <button class="dock-side-btn" id="btn-guard" type="button">护栏<span class="sub-cost">40能量</span></button>
+        <button class="dock-main-btn" id="btn-drop" type="button">投入圆片</button>
+        <button class="dock-side-btn" id="btn-shake" type="button">轻拍<span class="sub-cost">25能量</span></button>
+      </div>
+    </footer>
+
+    <!-- 图鉴与材质切换弹窗 -->
+    <div class="modal" id="dex-modal">
+      <div class="panel">
+        <div class="panel-head">
+          <h2>珍藏图鉴与桌面材质</h2>
+          <button class="close-btn" id="close-dex" type="button">关闭</button>
+        </div>
+        <div class="theme-bar" id="theme-list"></div>
+        <div class="dex-grid" id="dex-grid"></div>
+        <div class="brand-card" id="brand-card-dex">
+          <div class="brand-card-title">摸鱼解压实验室 · 原创合集</div>
+          <div class="brand-card-sub">点击查看主页发现更多解压小工具</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 战绩与排行弹窗 -->
+    <div class="modal" id="rank-modal">
+      <div class="panel">
+        <div class="panel-head">
+          <h2>瀑布战绩与本地榜</h2>
+          <button class="close-btn" id="close-rank" type="button">关闭</button>
+        </div>
+        <div class="summary-box" id="rank-summary"></div>
+        <div class="card-actions">
+          <button class="action-btn primary" id="btn-save-card" type="button">保存战绩卡</button>
+          <button class="action-btn accent" id="btn-post-card" type="button">发图文笔记</button>
+        </div>
+        <div class="rank-list" id="rank-list"></div>
+        <div class="panel-foot">
+          <button class="action-btn danger" id="btn-open-reset" type="button">重置桌面</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 合集引导弹窗 -->
+    <div class="modal" id="collection-modal">
+      <div class="panel">
+        <div class="panel-head">
+          <h2>摸鱼解压实验室</h2>
+          <button class="close-btn" id="close-collection" type="button">关闭</button>
+        </div>
+        <p class="guide-desc">1. 点击屏幕右上角「···」菜单</p>
+        <p class="guide-desc">2. 点击作者头像旁进入主页，体验更多原创解压小工具</p>
+      </div>
+    </div>
+
+    <!-- 重置二次确认框 -->
+    <div class="modal" id="reset-modal">
+      <div class="panel small-panel">
+        <div class="panel-head">
+          <h2>确认重置桌面？</h2>
+        </div>
+        <p class="guide-desc">重置后将重新摆出初始悬崖叠片山并清空本局得分，已收集的图鉴记录会保留。</p>
+        <div class="card-actions">
+          <button class="action-btn" id="btn-reset-cancel" type="button">取消</button>
+          <button class="action-btn danger" id="btn-reset-confirm" type="button">确定重置</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="toast" class="toast"></div>
+  </div>
+
+  <script src="assets/xhs-bridge.js"></script>
+  <script src="assets/config.js"></script>
+  <script src="assets/audio.js"></script>
+  <script src="assets/physics.js"></script>
+  <script src="assets/renderer.js"></script>
+  <script src="assets/recorder.js"></script>
+  <script src="assets/leaderboard.js"></script>
+  <script src="assets/follow-nudge.js"></script>
+  <script src="assets/game.js"></script>
+</body>
+</html>

@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <title>云端撸猫馆</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+  <div id="app">
+    <canvas id="game-canvas"></canvas>
+
+    <!-- 奶油手账顶栏：严格避让小红书原生右上角胶囊 -->
+    <header id="top-hud">
+      <div class="hud-left">
+        <div class="hud-status-card" id="btn-cat-archive">
+          <div class="hud-status-top">
+            <span id="hud-cat-name">大脸胖橘</span>
+            <span class="hud-timer-num" id="hud-timer" style="display:none;">45.0s</span>
+            <span class="hud-pts" id="hud-pts">0 分</span>
+          </div>
+          <div class="hud-meter-track">
+            <div class="hud-meter-fill" id="hud-meter-fill"></div>
+          </div>
+        </div>
+        <button type="button" class="mode-pill" id="btn-mode">云撸</button>
+      </div>
+
+      <div class="hud-right">
+        <button type="button" class="hud-btn" id="btn-sound">声音</button>
+        <button type="button" class="hud-btn" id="btn-record">录屏</button>
+        <button type="button" class="hud-btn" id="btn-card">战绩</button>
+      </div>
+    </header>
+
+    <!-- 主舞台情绪提示 -->
+    <div class="mood-banner" id="mood-banner">揉揉胖腮帮或挠挠下巴</div>
+
+    <!-- 左上角排行榜入口（位于情绪浮标下方左侧，避开顶栏与猫耳） -->
+    <button type="button" class="stage-rank-btn" id="btn-rank">排行榜</button>
+
+    <!-- 左下角三姿势切换（坐着 / 趴下 / 散步） -->
+    <div class="stage-postures">
+      <button type="button" class="stage-pose-btn active" id="btn-pose-sit">坐着</button>
+      <button type="button" class="stage-pose-btn" id="btn-pose-lie">趴下</button>
+      <button type="button" class="stage-pose-btn" id="btn-pose-walk">散步</button>
+    </div>
+
+    <!-- 中下部 360 度旋转视角快捷栏 -->
+    <div class="turn-bar" id="turn-bar">
+      <button type="button" class="turn-btn active" id="btn-view-front">正面</button>
+      <button type="button" class="turn-btn" id="btn-view-turn">转一圈</button>
+      <button type="button" class="turn-btn" id="btn-view-back">背面</button>
+    </div>
+
+    <!-- 右下角快捷道具 -->
+    <div class="stage-tools">
+      <button type="button" class="stage-tool-btn" id="btn-treat">
+        <span>冻干</span>
+        <span class="stage-tool-sub" id="treat-sub">可喂</span>
+      </button>
+      <button type="button" class="stage-tool-btn" id="btn-brush">
+        <span>顺毛梳</span>
+        <span class="stage-tool-sub" id="brush-sub">关闭</span>
+      </button>
+    </div>
+
+    <!-- 底部 5 猫切换栏 -->
+    <footer id="cat-dock">
+      <div class="cat-strip" id="cat-strip"></div>
+    </footer>
+
+    <!-- 1. 45秒哄主子挑战结算弹窗 -->
+    <div class="modal-mask" id="result-modal">
+      <div class="modal-panel">
+        <div class="modal-head">
+          <span class="modal-title">45 秒哄主子结算</span>
+          <span class="title-badge" id="res-title-badge">御用下巴首席</span>
+        </div>
+        <div class="res-hero">
+          <div class="res-hero-row">
+            <span class="res-label">本局亲密好感</span>
+            <strong class="res-big-num" id="res-pts">0 分</strong>
+          </div>
+          <div class="res-sub-row">
+            <span id="res-purr-sec">呼噜 0.0 秒</span>
+            <span id="res-swat">被赏 0 爪</span>
+          </div>
+        </div>
+        <div class="res-quote" id="res-quote">主子评语加载中...</div>
+        <div class="modal-btn-row">
+          <button type="button" class="btn-warm" id="btn-res-card">720x960 侍寝卡</button>
+          <button type="button" class="btn-pri" id="btn-play-again">再来 45 秒</button>
+        </div>
+        <button type="button" class="btn-sec full-w rank-entry-btn" id="btn-res-rank">查看撸猫排行榜</button>
+        <button type="button" class="collection-link" id="btn-res-collection">摸鱼解压实验室 · 更多解压小工具</button>
+      </div>
+    </div>
+
+    <!-- 2. 720x960 侍寝/被挠战绩卡预览弹窗 -->
+    <div class="modal-mask" id="card-modal">
+      <div class="modal-panel">
+        <div class="modal-head">
+          <span class="modal-title">主子侍寝战绩卡</span>
+          <button type="button" class="close-btn" id="btn-close-card">关闭</button>
+        </div>
+        <div class="card-preview-wrap">
+          <canvas id="card-preview-canvas" width="720" height="960"></canvas>
+        </div>
+        <div class="modal-btn-row">
+          <button type="button" class="btn-sec" id="btn-save-card">保存相册</button>
+          <button type="button" class="btn-pri" id="btn-post-card">发图文笔记</button>
+        </div>
+        <button type="button" class="collection-link" id="btn-card-collection">摸鱼解压实验室 · 更多解压小工具</button>
+      </div>
+    </div>
+
+    <!-- 3. 5 猫品种档案弹窗 -->
+    <div class="modal-mask" id="archive-modal">
+      <div class="modal-panel">
+        <div class="modal-head">
+          <span class="modal-title">5 大品种主子档案</span>
+          <button type="button" class="close-btn" id="btn-close-archive">关闭</button>
+        </div>
+        <div class="scroll-list" id="archive-list"></div>
+        <button type="button" class="collection-link" id="btn-archive-collection">摸鱼解压实验室 · 更多解压小工具</button>
+      </div>
+    </div>
+
+    <!-- 4. 撸猫排行榜弹窗 -->
+    <div class="modal-mask" id="rank-modal">
+      <div class="modal-panel">
+        <div class="modal-head">
+          <span class="modal-title">撸猫排行榜</span>
+          <button type="button" class="close-btn" id="btn-close-rank">关闭</button>
+        </div>
+        <div class="rank-tab-row" id="rank-board-tabs">
+          <button type="button" class="rank-tab active" data-board="1">45s 哄猫榜</button>
+          <button type="button" class="rank-tab" data-board="2">云撸总呼噜榜</button>
+        </div>
+        <div class="rank-period-row" id="rank-period-tabs">
+          <button type="button" class="rank-period active" data-period="day">日榜</button>
+          <button type="button" class="rank-period" data-period="week">周榜</button>
+          <button type="button" class="rank-period" data-period="all">总榜</button>
+        </div>
+        <div class="rank-my-card" id="rank-my-card">
+          <div class="rank-my-left">
+            <span class="rank-my-label" id="rank-my-label">我的最佳成绩</span>
+            <strong class="rank-my-score" id="rank-my-score">0 分</strong>
+          </div>
+          <span class="rank-my-pos" id="rank-my-pos">暂未上榜</span>
+        </div>
+        <div class="scroll-list rank-scroll" id="rank-list"></div>
+        <button type="button" class="collection-link" id="btn-rank-collection">摸鱼解压实验室 · 更多解压小工具</button>
+      </div>
+    </div>
+
+    <!-- 5. 方案 A+ 合集名片弹窗 -->
+    <div class="modal-mask" id="collection-modal">
+      <div class="modal-panel">
+        <div class="modal-head">
+          <span class="modal-title">摸鱼解压实验室</span>
+          <button type="button" class="close-btn" id="btn-close-collection">关闭</button>
+        </div>
+        <p class="coll-desc">工位减压、拟音互动、休闲摸鱼小工具持续更新，欢迎进主页逛逛：</p>
+        <div class="coll-steps">
+          <div class="coll-step">1. 点击屏幕右上角「···」菜单按钮</div>
+          <div class="coll-step">2. 点击作者旁关注进主页，解锁更多解压小工具</div>
+        </div>
+        <button type="button" class="btn-pri full-w" id="btn-trigger-guide">在右上角显示指引气泡</button>
+      </div>
+    </div>
+
+    <div class="toast" id="toast"></div>
+  </div>
+
+  <script src="assets/xhs-bridge.js"></script>
+  <script src="assets/config.js"></script>
+  <script src="assets/data.js"></script>
+  <script src="assets/engine.js"></script>
+  <script src="assets/audio-clips.js"></script>
+  <script src="assets/audio.js"></script>
+  <script src="assets/renderer.js"></script>
+  <script src="assets/card.js"></script>
+  <script src="assets/recorder.js"></script>
+  <script src="assets/follow-nudge.js"></script>
+  <script src="assets/game.js"></script>
+</body>
+</html>

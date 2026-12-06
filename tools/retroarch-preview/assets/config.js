@@ -1,0 +1,1 @@
+gameName: RA掌机

@@ -1,0 +1,854 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>三维弹珠 - Windows 经典太空军校生</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      -webkit-touch-callout: none;
+      -webkit-user-select: none;
+      user-select: none;
+      margin: 0;
+      padding: 0;
+      touch-action: manipulation;
+    }
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #008080; /* Windows 2000 经典桌面青色 */
+      font-family: "Tahoma", "Microsoft Sans Serif", "PingFang SC", "Segoe UI", sans-serif;
+      font-size: 12px;
+      color: #000;
+    }
+
+    /* 经典 Windows 2000 视窗容器 */
+    #win2k-window {
+      position: absolute;
+      top: 4px;
+      left: 4px;
+      right: 4px;
+      bottom: 4px;
+      background: #c0c0c0;
+      border: 2px solid;
+      border-color: #dfdfdf #404040 #404040 #dfdfdf;
+      box-shadow: 1px 1px 0 #ffffff inset, -1px -1px 0 #808080 inset;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* 窗口标题栏 */
+    #title-bar {
+      height: 24px;
+      min-height: 24px;
+      background: linear-gradient(90deg, #0a246a 0%, #a6caf0 100%);
+      color: #ffffff;
+      padding: 2px 4px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-weight: bold;
+      letter-spacing: 0.5px;
+    }
+    #title-text {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      overflow: hidden;
+      white-space: nowrap;
+      text-overflow: ellipsis;
+    }
+    .win-icon {
+      width: 16px;
+      height: 16px;
+      border-radius: 2px;
+    }
+    #title-buttons {
+      display: flex;
+      gap: 2px;
+    }
+    .win-btn {
+      width: 16px;
+      height: 14px;
+      background: #c0c0c0;
+      border: 1px solid;
+      border-color: #ffffff #404040 #404040 #ffffff;
+      box-shadow: 1px 1px 0 #000;
+      color: #000;
+      font-size: 9px;
+      font-weight: bold;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      line-height: 1;
+    }
+    .win-btn:active {
+      border-color: #404040 #ffffff #ffffff #404040;
+    }
+
+    /* 菜单栏 */
+    #menu-bar {
+      height: 22px;
+      min-height: 22px;
+      background: #c0c0c0;
+      border-bottom: 1px solid #808080;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 4px;
+      font-size: 11px;
+    }
+    .menu-items {
+      display: flex;
+      gap: 2px;
+    }
+    .menu-item {
+      padding: 2px 6px;
+      cursor: pointer;
+    }
+    .menu-item:hover, .menu-item:active {
+      background: #0a246a;
+      color: #ffffff;
+    }
+    .user-profile-badge {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      background: #d4d0c8;
+      border: 1px solid;
+      border-color: #808080 #ffffff #ffffff #808080;
+      padding: 1px 6px;
+      font-size: 11px;
+      cursor: pointer;
+    }
+    .user-avatar {
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      object-fit: cover;
+      background: #a0a0a0;
+    }
+
+    /* 下拉菜单面板 */
+    .dropdown-menu {
+      position: absolute;
+      top: 48px;
+      left: 6px;
+      background: #c0c0c0;
+      border: 2px solid;
+      border-color: #ffffff #404040 #404040 #ffffff;
+      box-shadow: 2px 2px 6px rgba(0,0,0,0.4);
+      z-index: 100;
+      display: none;
+      flex-direction: column;
+      min-width: 140px;
+    }
+    .dropdown-menu.show { display: flex; }
+    .dropdown-item {
+      padding: 4px 12px;
+      display: flex;
+      justify-content: space-between;
+      cursor: pointer;
+      font-size: 11px;
+    }
+    .dropdown-item:hover {
+      background: #0a246a;
+      color: #ffffff;
+    }
+    .dropdown-separator {
+      height: 1px;
+      background: #808080;
+      border-bottom: 1px solid #ffffff;
+      margin: 2px 0;
+    }
+
+    /* 主游戏画布区域 (凹入质感) */
+    #viewport-container {
+      flex: 1;
+      min-height: 0;
+      background: #000000;
+      margin: 3px;
+      border: 2px solid;
+      border-color: #808080 #ffffff #ffffff #808080;
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    #canvas {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      background: #000;
+    }
+
+    /* 启动中遮罩 */
+    #loading-box {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      background: #c0c0c0;
+      border: 2px solid;
+      border-color: #ffffff #404040 #404040 #ffffff;
+      box-shadow: 2px 2px 8px rgba(0,0,0,0.5);
+      padding: 12px 20px;
+      text-align: center;
+      font-size: 12px;
+      z-index: 50;
+    }
+    .win-progress {
+      width: 160px;
+      height: 14px;
+      background: #ffffff;
+      border: 1px solid;
+      border-color: #808080 #ffffff #ffffff #808080;
+      margin: 8px auto 0;
+      overflow: hidden;
+      position: relative;
+    }
+    .win-progress-bar {
+      position: absolute;
+      left: 0;
+      top: 0;
+      bottom: 0;
+      width: 40%;
+      background: #0a246a;
+      animation: progress-move 1.2s infinite linear;
+    }
+    @keyframes progress-move {
+      0% { left: -40%; }
+      100% { left: 100%; }
+    }
+
+    /* 底部操作面板 (Windows 2000 经典拟物控制台) */
+    #dock-panel {
+      height: 108px;
+      min-height: 108px;
+      background: #c0c0c0;
+      border-top: 1px solid #ffffff;
+      padding: 6px;
+      display: flex;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .dock-btn {
+      background: #c0c0c0;
+      border: 2px solid;
+      border-color: #ffffff #404040 #404040 #ffffff;
+      box-shadow: 1px 1px 0 #000;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      font-size: 15px;
+      font-weight: bold;
+      color: #000000;
+      cursor: pointer;
+      outline: none;
+    }
+    .dock-btn span {
+      font-size: 10px;
+      font-weight: normal;
+      color: #404040;
+      margin-top: 2px;
+    }
+    .dock-btn:active, .dock-btn.is-active {
+      border-color: #404040 #ffffff #ffffff #404040;
+      box-shadow: none;
+      background: #b4b0a8;
+      padding-top: 2px;
+    }
+    .dock-btn:active span, .dock-btn.is-active span {
+      color: #000;
+    }
+
+    .flipper-btn {
+      width: 36vw;
+      height: 96px;
+    }
+    #center-dock {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      height: 96px;
+    }
+    .center-btn {
+      width: 100%;
+      height: 45px;
+      font-size: 12px;
+    }
+
+    /* 状态栏 */
+    #status-bar {
+      height: 20px;
+      min-height: 20px;
+      background: #c0c0c0;
+      border-top: 1px solid #808080;
+      display: flex;
+      align-items: center;
+      padding: 0 4px;
+      gap: 4px;
+      font-size: 11px;
+    }
+    .status-section {
+      border: 1px solid;
+      border-color: #808080 #ffffff #ffffff #808080;
+      padding: 1px 4px;
+      height: 16px;
+      display: flex;
+      align-items: center;
+    }
+    #status-tip { flex: 1; color: #000; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+    #status-score { width: 90px; justify-content: flex-end; font-family: "Courier New", monospace; font-weight: bold; }
+
+    /* Windows 2000 风格模态对话框 (全国天梯榜) */
+    #rank-dialog {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      width: 90%;
+      max-width: 380px;
+      max-height: 85%;
+      background: #c0c0c0;
+      border: 2px solid;
+      border-color: #dfdfdf #404040 #404040 #dfdfdf;
+      box-shadow: 2px 2px 12px rgba(0,0,0,0.6);
+      z-index: 200;
+      display: none;
+      flex-direction: column;
+    }
+    #rank-dialog.show { display: flex; }
+    #rank-dialog-body {
+      padding: 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-height: 380px;
+      overflow-y: auto;
+    }
+    .rank-my-card {
+      background: #ffffff;
+      border: 1px solid;
+      border-color: #808080 #ffffff #ffffff #808080;
+      padding: 6px 8px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .rank-tabs {
+      display: flex;
+      border-bottom: 1px solid #808080;
+      gap: 2px;
+    }
+    .rank-tab {
+      background: #d4d0c8;
+      border: 1px solid;
+      border-color: #ffffff #404040 transparent #ffffff;
+      padding: 3px 10px;
+      font-size: 11px;
+      cursor: pointer;
+    }
+    .rank-tab.active {
+      background: #c0c0c0;
+      border-bottom: 1px solid #c0c0c0;
+      margin-bottom: -1px;
+      font-weight: bold;
+    }
+    .rank-table {
+      width: 100%;
+      background: #ffffff;
+      border: 1px solid;
+      border-color: #808080 #ffffff #ffffff #808080;
+      border-collapse: collapse;
+      font-size: 11px;
+    }
+    .rank-table th {
+      background: #e0e0e0;
+      border-bottom: 1px solid #808080;
+      padding: 3px;
+      font-weight: normal;
+      text-align: left;
+    }
+    .rank-table td {
+      padding: 4px 3px;
+      border-bottom: 1px dotted #d0d0d0;
+    }
+    .dialog-footer {
+      display: flex;
+      justify-content: flex-end;
+      gap: 6px;
+      padding: 6px 8px;
+      border-top: 1px solid #ffffff;
+    }
+    .dialog-btn {
+      min-width: 65px;
+      height: 22px;
+      background: #c0c0c0;
+      border: 2px solid;
+      border-color: #ffffff #404040 #404040 #ffffff;
+      box-shadow: 1px 1px 0 #000;
+      cursor: pointer;
+      font-size: 11px;
+    }
+    .dialog-btn:active {
+      border-color: #404040 #ffffff #ffffff #404040;
+      box-shadow: none;
+    }
+  </style>
+</head>
+<body>
+  <!-- Windows 2000 窗口容器 -->
+  <div id="win2k-window">
+    <!-- 标题栏 -->
+    <div id="title-bar">
+      <div id="title-text">
+        <svg class="win-icon" viewBox="0 0 16 16">
+          <rect width="16" height="16" fill="#000" rx="2"/>
+          <circle cx="8" cy="8" r="5" fill="#e2b048"/>
+          <path d="M4 11 L8 5 L12 11 Z" fill="#ffffff" opacity="0.8"/>
+        </svg>
+        <span>3D Pinball for Windows - Space Cadet</span>
+      </div>
+      <div id="title-buttons">
+        <div class="win-btn" title="最小化">_</div>
+        <div class="win-btn" title="最大化">□</div>
+        <div class="win-btn" title="关闭" onclick="alert('微软 Windows 2000 原版太空军校生三维弹珠')">✕</div>
+      </div>
+    </div>
+
+    <!-- 菜单栏 -->
+    <div id="menu-bar">
+      <div class="menu-items">
+        <div class="menu-item" onclick="toggleMenu('game-menu')">游戏(G)</div>
+        <div class="menu-item" onclick="toggleMenu('opt-menu')">选项(O)</div>
+        <div class="menu-item" style="color: #0a246a; font-weight: bold;" onclick="openRankDialog()">排行榜(R)</div>
+        <div class="menu-item" onclick="alert('3D Pinball for Windows - Space Cadet\n微软原版经典太空军校生弹珠台\nAlex 游戏百宝箱 Windows 移植版')">帮助(H)</div>
+      </div>
+      <div class="user-profile-badge" id="btn-user-auth" onclick="requestUserAuth()">
+        <img class="user-avatar" id="user-avatar" src="data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%23666'><circle cx='12' cy='8' r='4'/><path d='M4 20c0-4 4-6 8-6s8 2 8 6'/></svg>" />
+        <span id="user-name">申请授权</span>
+      </div>
+    </div>
+
+    <!-- 游戏下拉菜单 -->
+    <div id="game-menu" class="dropdown-menu">
+      <div class="dropdown-item" onclick="restartGame()">新游戏 <span>F2</span></div>
+      <div class="dropdown-item" onclick="openRankDialog()">全国排行榜 <span>H</span></div>
+      <div class="dropdown-separator"></div>
+      <div class="dropdown-item" onclick="togglePause()">暂停 / 继续 <span>F3</span></div>
+    </div>
+
+    <!-- 选项下拉菜单 -->
+    <div id="opt-menu" class="dropdown-menu">
+      <div class="dropdown-item" onclick="toggleMute()">静音 / 打开音效</div>
+      <div class="dropdown-item" onclick="openRankDialog()">全国天梯排位</div>
+    </div>
+
+    <!-- 主视口游戏画布区 -->
+    <div id="viewport-container">
+      <div id="loading-box">
+        <div>正在启动 Windows 2000 弹珠台...</div>
+        <div class="win-progress">
+          <div class="win-progress-bar"></div>
+        </div>
+      </div>
+      <canvas id="canvas"></canvas>
+    </div>
+
+    <!-- 状态栏 -->
+    <div id="status-bar">
+      <div class="status-section" id="status-tip">就绪：按住【发球】弹射弹珠，Z与/键控制挡板</div>
+      <div class="status-section" id="status-score">SCORE: 0</div>
+    </div>
+
+    <!-- 底部 Windows 2000 拟物操作台 -->
+    <div id="dock-panel">
+      <button id="btn-left" class="dock-btn flipper-btn" type="button">
+        ◀ 左挡板
+        <span>Z 键 / 左箭头</span>
+      </button>
+
+      <div id="center-dock">
+        <button id="btn-launch" class="dock-btn center-btn" type="button" style="color: #0a246a;">
+          🚀 按住发球
+          <span>Space 长按松开发射</span>
+        </button>
+        <button id="btn-rank" class="dock-btn center-btn" type="button" onclick="openRankDialog()">
+          🏆 全国排行榜
+          <span>查看好友与全网战绩</span>
+        </button>
+      </div>
+
+      <button id="btn-right" class="dock-btn flipper-btn" type="button">
+        右挡板 ▶
+        <span>/ 键 / 右箭头</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- Windows 2000 风格全国天梯排行榜对话框 -->
+  <div id="rank-dialog">
+    <div id="title-bar" style="height: 22px;">
+      <div id="title-text">
+        <span>🏆 3D Pinball - 全国天梯排行榜</span>
+      </div>
+      <div class="win-btn" onclick="closeRankDialog()">✕</div>
+    </div>
+    <div id="rank-dialog-body">
+      <!-- 玩家本人卡片 -->
+      <div class="rank-my-card">
+        <div style="display: flex; align-items: center; gap: 8px;">
+          <img class="user-avatar" id="dialog-my-avatar" style="width: 28px; height: 28px;" src="data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%23666'><circle cx='12' cy='8' r='4'/><path d='M4 20c0-4 4-6 8-6s8 2 8 6'/></svg>" />
+          <div>
+            <div id="dialog-my-name" style="font-weight: bold;">太空军校生</div>
+            <div style="font-size: 10px; color: #666;" id="dialog-my-rank">排位状态：计算中...</div>
+          </div>
+        </div>
+        <div style="text-align: right;">
+          <div style="font-size: 10px; color: #666;">最高记录</div>
+          <div id="dialog-my-score" style="font-size: 14px; font-weight: bold; color: #0a246a; font-family: monospace;">0</div>
+        </div>
+      </div>
+
+      <!-- 选项卡 -->
+      <div class="rank-tabs">
+        <div class="rank-tab active" id="tab-day" onclick="switchRankTab('day')">今日天梯榜</div>
+        <div class="rank-tab" id="tab-all" onclick="switchRankTab('all')">全网历史总榜</div>
+      </div>
+
+      <!-- 排行榜表格 -->
+      <table class="rank-table">
+        <thead>
+          <tr>
+            <th style="width: 35px; text-align: center;">排名</th>
+            <th>玩家选手</th>
+            <th style="text-align: right; width: 80px;">最高得分</th>
+          </tr>
+        </thead>
+        <tbody id="rank-tbody">
+          <tr><td colspan="3" style="text-align: center; color: #666;">正在连接小红书排行榜数据...</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="dialog-footer">
+      <button class="dialog-btn" type="button" onclick="loadRankData()">刷新</button>
+      <button class="dialog-btn" type="button" onclick="closeRankDialog()" style="font-weight: bold;">确定</button>
+    </div>
+  </div>
+
+  <script src="./assets/xhs-bridge.js"></script>
+  <script>
+    // Module 配置对接原版 C++ 编译引擎
+    var Module = {
+      preRun: [],
+      postRun: [function() {
+        var loader = document.getElementById("loading-box");
+        if (loader) loader.style.display = "none";
+        setStatusTip("Windows 2000 弹珠台已就绪！拉动弹簧发射出球");
+      }],
+      print: function(text) { console.log(text); },
+      printErr: function(text) { console.error(text); },
+      canvas: (function() {
+        var c = document.getElementById("canvas");
+        c.addEventListener("webglcontextlost", function(e) { e.preventDefault(); }, false);
+        return c;
+      })(),
+      setStatus: function(text) {},
+      totalDependencies: 0,
+      monitorRunDependencies: function(left) {}
+    };
+
+    function setStatusTip(msg) {
+      var el = document.getElementById("status-tip");
+      if (el) el.textContent = msg;
+    }
+
+    // 键盘事件标准分发 (支持 Emscripten W3C code 标准)
+    function sendKey(keyName, codeStr, keyCode, isDown) {
+      var eventType = isDown ? "keydown" : "keyup";
+      var eventInit = {
+        key: keyName,
+        code: codeStr,
+        keyCode: keyCode,
+        which: keyCode,
+        charCode: 0,
+        bubbles: true,
+        cancelable: true,
+        view: window
+      };
+      
+      var targets = [window, document, document.getElementById("canvas")];
+      targets.forEach(function(t) {
+        if (!t) return;
+        try {
+          var ev = new KeyboardEvent(eventType, eventInit);
+          t.dispatchEvent(ev);
+        } catch (_) {}
+      });
+    }
+
+    // 触控交互绑定
+    function setupButton(id, onDown, onUp) {
+      var btn = document.getElementById(id);
+      if (!btn) return;
+
+      var isPressed = false;
+      function press(e) {
+        if (e && e.cancelable) e.preventDefault();
+        if (isPressed) return;
+        isPressed = true;
+        btn.classList.add("is-active");
+        try { if (navigator.vibrate) navigator.vibrate(12); } catch (_) {}
+        if (onDown) onDown();
+      }
+
+      function release(e) {
+        if (e && e.cancelable) e.preventDefault();
+        if (!isPressed) return;
+        isPressed = false;
+        btn.classList.remove("is-active");
+        if (onUp) onUp();
+      }
+
+      btn.addEventListener("touchstart", press, { passive: false });
+      btn.addEventListener("touchend", release, { passive: false });
+      btn.addEventListener("touchcancel", release, { passive: false });
+      btn.addEventListener("mousedown", press);
+      btn.addEventListener("mouseup", release);
+      btn.addEventListener("mouseleave", release);
+    }
+
+    function toggleMenu(id) {
+      var m = document.getElementById(id);
+      if (!m) return;
+      var isShow = m.classList.contains("show");
+      document.querySelectorAll(".dropdown-menu").forEach(function(d) { d.classList.remove("show"); });
+      if (!isShow) m.classList.add("show");
+    }
+
+    document.addEventListener("click", function(e) {
+      if (!e.target.closest(".menu-item") && !e.target.closest(".dropdown-menu")) {
+        document.querySelectorAll(".dropdown-menu").forEach(function(d) { d.classList.remove("show"); });
+      }
+    });
+
+    function restartGame() {
+      sendKey("F2", "F2", 113, true);
+      sendKey("n", "KeyN", 78, true);
+      setTimeout(function() {
+        sendKey("F2", "F2", 113, false);
+        sendKey("n", "KeyN", 78, false);
+      }, 50);
+      setStatusTip("新游戏已开始！按住【发球】弹射弹珠");
+      document.querySelectorAll(".dropdown-menu").forEach(function(d) { d.classList.remove("show"); });
+    }
+
+    function togglePause() {
+      sendKey("F3", "F3", 114, true);
+      setTimeout(function() { sendKey("F3", "F3", 114, false); }, 50);
+      setStatusTip("游戏暂停 / 继续");
+      document.querySelectorAll(".dropdown-menu").forEach(function(d) { d.classList.remove("show"); });
+    }
+
+    var isMuted = false;
+    function toggleMute() {
+      isMuted = !isMuted;
+      setStatusTip(isMuted ? "音效已关闭" : "音效已开启");
+      document.querySelectorAll(".dropdown-menu").forEach(function(d) { d.classList.remove("show"); });
+    }
+
+    // 小红书用户信息申请与同步
+    var currentUser = null;
+    function requestUserAuth() {
+      if (typeof xhsBridge !== "undefined" && xhsBridge.getUserProfile) {
+        setStatusTip("正在申请小红书用户信息授权...");
+        xhsBridge.getUserProfile().then(function(info) {
+          if (info) {
+            currentUser = info;
+            updateUserUI(info);
+            setStatusTip("已同步小红书选手身份: " + (info.nickName || info.nickname || "玩家"));
+          } else {
+            setStatusTip("未完成授权，使用军校生身份参与挑战");
+          }
+        }).catch(function() {
+          setStatusTip("未完成授权，使用军校生身份参与挑战");
+        });
+      }
+    }
+
+    function updateUserUI(info) {
+      var name = (info && (info.nickName || info.nickname)) || "军校生";
+      var avatar = (info && info.avatarUrl) || "";
+      var nameEl = document.getElementById("user-name");
+      var avatarEl = document.getElementById("user-avatar");
+      if (nameEl) nameEl.textContent = name;
+      if (avatarEl && avatar) avatarEl.src = avatar;
+
+      var dName = document.getElementById("dialog-my-name");
+      var dAvatar = document.getElementById("dialog-my-avatar");
+      if (dName) dName.textContent = name;
+      if (dAvatar && avatar) dAvatar.src = avatar;
+    }
+
+    // 排行榜对话框
+    var currentRankPeriod = 'day';
+    function openRankDialog() {
+      document.querySelectorAll(".dropdown-menu").forEach(function(d) { d.classList.remove("show"); });
+      var dlg = document.getElementById("rank-dialog");
+      if (dlg) dlg.classList.add("show");
+      loadRankData();
+    }
+
+    function closeRankDialog() {
+      var dlg = document.getElementById("rank-dialog");
+      if (dlg) dlg.classList.remove("show");
+    }
+
+    function switchRankTab(period) {
+      currentRankPeriod = period;
+      document.getElementById("tab-day").classList.toggle("active", period === 'day');
+      document.getElementById("tab-all").classList.toggle("active", period === 'all');
+      loadRankData();
+    }
+
+    function loadRankData() {
+      var tbody = document.getElementById("rank-tbody");
+      if (tbody) tbody.innerHTML = '<tr><td colspan="3" style="text-align: center; color: #666; padding: 12px;">正在加载全国榜单数据...</td></tr>';
+
+      if (typeof xhsBridge === "undefined") return;
+
+      // 1. 获取我的排名
+      xhsBridge.getMyRank({ board: 1, period: currentRankPeriod }).then(function(my) {
+        var scoreEl = document.getElementById("dialog-my-score");
+        var rankEl = document.getElementById("dialog-my-rank");
+        var score = (my && my.score) || 0;
+        if (scoreEl) scoreEl.textContent = score.toLocaleString();
+        if (rankEl) {
+          if (my && my.rank && my.rank > 0) {
+            rankEl.textContent = "全网排名：第 " + my.rank + " 名";
+          } else {
+            rankEl.textContent = score > 0 ? "已记录成绩，未进入前100" : "尚未进行有效发球得分";
+          }
+        }
+      });
+
+      // 2. 获取榜单列表
+      xhsBridge.getRankList({ board: 1, period: currentRankPeriod }).then(function(res) {
+        var list = (res && res.data) || [];
+        if (!tbody) return;
+        if (!list.length) {
+          tbody.innerHTML = '<tr><td colspan="3" style="text-align: center; color: #666; padding: 12px;">今日天梯榜尚无玩家上榜，快发球拿下第1名！</td></tr>';
+          return;
+        }
+
+        var html = '';
+        list.slice(0, 50).forEach(function(item, idx) {
+          var rank = item.rank || (idx + 1);
+          var medal = rank === 1 ? '🥇 ' : (rank === 2 ? '🥈 ' : (rank === 3 ? '🥉 ' : rank));
+          var score = (item.score || 0).toLocaleString();
+          var name = item.nickname || item.nickName || ("太空特工 #" + rank);
+          html += '<tr>' +
+            '<td style="text-align: center; font-weight: bold;">' + medal + '</td>' +
+            '<td>' + escapeHtml(name) + '</td>' +
+            '<td style="text-align: right; font-family: monospace; font-weight: bold; color: #0a246a;">' + score + '</td>' +
+            '</tr>';
+        });
+        tbody.innerHTML = html;
+      }).catch(function() {
+        if (tbody) tbody.innerHTML = '<tr><td colspan="3" style="text-align: center; color: #666; padding: 12px;">排行榜网络同步中，请稍后刷新</td></tr>';
+      });
+    }
+
+    function escapeHtml(str) {
+      return String(str || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    }
+
+    // 分数定期同步与上报
+    var lastReportedScore = 0;
+    function syncScoreToLeaderboard(score) {
+      if (!score || score <= lastReportedScore) return;
+      lastReportedScore = score;
+      var scoreEl = document.getElementById("status-score");
+      if (scoreEl) scoreEl.textContent = "SCORE: " + score.toLocaleString();
+      if (typeof xhsBridge !== "undefined" && xhsBridge.submitScore) {
+        xhsBridge.submitScore({ board: 1, score: score });
+      }
+    }
+
+    window.addEventListener("DOMContentLoaded", function() {
+      // 1. 左挡板 (KeyZ & ArrowLeft)
+      setupButton("btn-left", function() {
+        sendKey("z", "KeyZ", 90, true);
+        sendKey("ArrowLeft", "ArrowLeft", 37, true);
+        setStatusTip("【左挡板】已触发");
+      }, function() {
+        sendKey("z", "KeyZ", 90, false);
+        sendKey("ArrowLeft", "ArrowLeft", 37, false);
+      });
+
+      // 2. 右挡板 (Slash & KeyC & ArrowRight)
+      setupButton("btn-right", function() {
+        sendKey("/", "Slash", 191, true);
+        sendKey("c", "KeyC", 67, true);
+        sendKey("ArrowRight", "ArrowRight", 39, true);
+        setStatusTip("【右挡板】已触发");
+      }, function() {
+        sendKey("/", "Slash", 191, false);
+        sendKey("c", "KeyC", 67, false);
+        sendKey("ArrowRight", "ArrowRight", 39, false);
+      });
+
+      // 3. 发球键 (Space & ArrowDown)
+      var launchTimer = null;
+      var isLaunching = false;
+
+      setupButton("btn-launch", function() {
+        isLaunching = true;
+        sendKey(" ", "Space", 32, true);
+        sendKey("ArrowDown", "ArrowDown", 40, true);
+        setStatusTip("【发球】弹簧蓄力拉紧中...");
+        
+        if (launchTimer) clearTimeout(launchTimer);
+        launchTimer = setTimeout(function() {
+          if (isLaunching) {
+            sendKey(" ", "Space", 32, false);
+            sendKey("ArrowDown", "ArrowDown", 40, false);
+            setStatusTip("【发球】弹簧释放，弹珠出仓！");
+            isLaunching = false;
+            var btn = document.getElementById("btn-launch");
+            if (btn) btn.classList.remove("is-active");
+          }
+        }, 650);
+      }, function() {
+        if (isLaunching) {
+          if (launchTimer) clearTimeout(launchTimer);
+          sendKey(" ", "Space", 32, false);
+          sendKey("ArrowDown", "ArrowDown", 40, false);
+          setStatusTip("【发球】弹簧释放，弹珠出仓！");
+          isLaunching = false;
+        }
+      });
+
+      // 自动静默拉取已授权的头像昵称
+      if (typeof xhsBridge !== "undefined" && xhsBridge.getUserProfile) {
+        xhsBridge.getUserProfile().then(function(info) {
+          if (info) {
+            currentUser = info;
+            updateUserUI(info);
+          }
+        });
+      }
+    });
+  </script>
+  <script src="./assets/pinball.js"></script>
+  <script src="./assets/follow-nudge.js"></script>
+</body>
+</html>

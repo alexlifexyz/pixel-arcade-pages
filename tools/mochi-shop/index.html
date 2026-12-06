@@ -1,0 +1,587 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover" />
+  <title>软糯团子铺</title>
+  <style>
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; }
+    html, body {
+      margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", sans-serif;
+      background: #FFE5F0; color: #4A2538;
+    }
+    #app {
+      position: relative; width: 100%; height: 100%; display: flex; flex-direction: column;
+      padding-top: calc(env(safe-area-inset-top, 0px) + 52px);
+      padding-bottom: env(safe-area-inset-bottom, 0px);
+      background: linear-gradient(180deg, #FFF0F6 0%, #FFE0EE 60%, #FFD0E5 100%);
+    }
+
+    /* 顶部状态与导航栏（零 flex gap，全 margin 兼容老 WebView） */
+    .top-bar {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 6px 12px 6px 12px; flex-shrink: 0;
+    }
+    .top-left, .top-right { display: flex; align-items: center; }
+    .pill {
+      background: rgba(255, 255, 255, 0.88);
+      border: 2px solid #FFB3CF;
+      border-radius: 999px;
+      padding: 5px 10px;
+      font-size: 12px; font-weight: 700; color: #C9386B;
+      box-shadow: 0 3px 0 rgba(255, 132, 178, 0.25);
+      margin-right: 6px;
+      white-space: nowrap;
+    }
+    .pill.coin { color: #D97706; border-color: #FFD166; background: #FFFBEB; }
+    .pill-btn {
+      background: #FFFFFF; border: 2px solid #FF9EC0; border-radius: 999px;
+      padding: 5px 10px; font-size: 12px; font-weight: 700; color: #C9386B;
+      box-shadow: 0 3px 0 rgba(255, 122, 168, 0.28);
+      margin-left: 6px; cursor: pointer;
+    }
+    .pill-btn:active { transform: translateY(2px); box-shadow: none; }
+
+    /* 模式切换条 */
+    .mode-bar {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 2px 12px 6px 12px; flex-shrink: 0;
+    }
+    .mode-tabs {
+      display: flex; background: rgba(255, 255, 255, 0.72);
+      border: 2px solid #FFB8D2; border-radius: 999px; padding: 2px;
+    }
+    .mode-tab {
+      border: none; background: transparent; border-radius: 999px;
+      padding: 5px 12px; font-size: 12px; font-weight: 700; color: #A65E7D; cursor: pointer;
+    }
+    .mode-tab.active {
+      background: linear-gradient(180deg, #FF7CA8 0%, #FF4E88 100%);
+      color: #FFFFFF; box-shadow: 0 2px 6px rgba(255, 78, 136, 0.35);
+    }
+    .mini-actions { display: flex; align-items: center; }
+    .mini-btn {
+      border: 2px solid #FFB8D2; background: rgba(255,255,255,0.92); color: #B83B6A;
+      border-radius: 12px; padding: 5px 9px; font-size: 12px; font-weight: 700;
+      margin-left: 6px; cursor: pointer;
+    }
+    .mini-btn.gift {
+      border-color: #FF4D88;
+      background: linear-gradient(180deg, #FF7DA8 0%, #FF4683 100%);
+      color: #FFFFFF;
+      box-shadow: 0 3px 0 #C8235D;
+      animation: pulseBtn 1.5s infinite;
+    }
+    .mini-btn.gift.claimed {
+      animation: none; border-color: #6CE09A; background: #E9FFF2; color: #1F9D55; box-shadow: none;
+    }
+    .mini-btn:active { transform: scale(0.96); }
+
+    /* 关注福利卡（工坊/小票/弹窗通用） */
+    .follow-promo-card {
+      display: flex; align-items: center; justify-content: space-between;
+      background: linear-gradient(135deg, #FFF0F6 0%, #FFE2F2 100%);
+      border: 2px solid #FF8AB4; border-radius: 16px;
+      padding: 10px 12px; margin-bottom: 10px;
+    }
+    .follow-promo-txt { flex: 1; margin-right: 10px; }
+    .follow-promo-title { font-size: 13px; font-weight: 800; color: #C2255C; }
+    .follow-promo-sub { font-size: 11px; color: #8A4A68; margin-top: 2px; }
+    .follow-promo-btn {
+      border: none; border-radius: 999px; padding: 7px 12px; font-size: 12px; font-weight: 800;
+      color: #FFFFFF; background: linear-gradient(180deg, #FF7CA8, #FF4683);
+      box-shadow: 0 3px 0 #C8235D; cursor: pointer; white-space: nowrap;
+    }
+    .follow-promo-btn.claimed { background: #4CD47E; box-shadow: none; }
+    .gift-preview-box {
+      display: flex; flex-direction: column; align-items: center; padding: 8px 0 6px 0; text-align: center;
+    }
+    #gift-unicorn-canvas { width: 150px; height: 150px; display: block; margin: 0 auto; }
+    .gift-perk-list {
+      width: 100%; background: #FFFFFF; border: 2px solid #FFD4E5; border-radius: 14px;
+      padding: 10px 12px; margin: 8px 0 12px 0; text-align: left;
+    }
+    .gift-perk-item { font-size: 12px; font-weight: 700; color: #5A2C44; margin-bottom: 5px; }
+    .gift-perk-item:last-child { margin-bottom: 0; }
+    .dex-card.follow-special {
+      border-color: #FF7CA8;
+      background: linear-gradient(180deg, #FFF5FA 0%, #FFE8F4 100%);
+      cursor: pointer;
+    }
+
+    /* 甜品铺订单卡 */
+    #order-card {
+      margin: 0 12px 6px 12px; padding: 8px 10px; flex-shrink: 0;
+      background: rgba(255, 255, 255, 0.92);
+      border: 2.5px solid #FFB3CF; border-radius: 18px;
+      box-shadow: 0 5px 14px rgba(226, 98, 146, 0.14);
+    }
+    .order-head { display: flex; align-items: center; }
+    #order-avatar {
+      width: 44px; height: 44px; border-radius: 14px;
+      background: #FFF0F6; border: 2px solid #FFD1E3; flex-shrink: 0; margin-right: 8px;
+    }
+    .order-meta { flex: 1; min-width: 0; }
+    #order-title { font-size: 13px; font-weight: 800; color: #52263C; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    #order-tip { font-size: 11px; color: #9A5C78; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .order-body { display: flex; align-items: flex-end; justify-content: space-between; margin-top: 6px; }
+    .order-reqs { flex: 1; margin-right: 8px; }
+    #order-flavors { display: flex; flex-wrap: wrap; margin-bottom: 5px; }
+    .flavor-chip {
+      font-size: 11px; font-weight: 800; padding: 2px 8px; border-radius: 999px;
+      border: 1.5px solid #FF8EB2; background: #FFF8FB; margin-right: 5px; margin-bottom: 2px;
+    }
+    .flavor-chip.done { background: #4CD47E; border-color: #26A65B !important; color: #FFFFFF !important; }
+    .bar-row { display: flex; align-items: center; margin-top: 3px; }
+    .bar-track {
+      flex: 1; height: 7px; background: #F8E1EC; border-radius: 999px; overflow: hidden; margin-right: 6px;
+    }
+    .bar-fill { height: 100%; width: 0%; border-radius: 999px; transition: width 0.14s ease-out; }
+    .bar-fill.b { background: linear-gradient(90deg, #FF7CA8, #FF477E); }
+    .bar-fill.s { background: linear-gradient(90deg, #FFD859, #FFA62B); }
+    .bar-fill.m { background: linear-gradient(90deg, #6CE59A, #2BC468); }
+    .bar-txt { font-size: 10px; font-weight: 700; color: #8B536D; width: 64px; text-align: right; }
+    .bar-txt.ok { color: #1F9D55; }
+
+    #btn-serve {
+      border: none; border-radius: 14px; padding: 10px 12px; min-width: 78px;
+      font-size: 13px; font-weight: 800; color: #FFFFFF; cursor: pointer;
+      background: #E2B8C9; box-shadow: 0 3px 0 #C799AC;
+    }
+    #btn-serve:not(:disabled) {
+      background: linear-gradient(180deg, #FF94B8 0%, #FF558C 100%);
+      box-shadow: 0 4px 0 #D12C65;
+    }
+    #btn-serve.ready {
+      background: linear-gradient(180deg, #4FE088 0%, #22B560 100%);
+      box-shadow: 0 4px 0 #158443;
+      animation: pulseBtn 1.1s infinite;
+    }
+    @keyframes pulseBtn {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.04); }
+    }
+
+    /* 游乐场工具栏 */
+    #sandbox-bar {
+      display: none; align-items: center; justify-content: space-between;
+      margin: 0 12px 6px 12px; padding: 8px 12px; flex-shrink: 0;
+      background: rgba(255, 255, 255, 0.9); border: 2px solid #FFB3CF; border-radius: 16px;
+    }
+    .sand-hint { font-size: 12px; font-weight: 700; color: #9A5575; }
+    .sand-btns { display: flex; }
+    .sand-btn {
+      border: none; border-radius: 12px; padding: 6px 10px; font-size: 12px; font-weight: 800;
+      color: #FFFFFF; background: linear-gradient(180deg, #FF7DA8, #FF4D88);
+      box-shadow: 0 3px 0 #D12D66; margin-left: 6px; cursor: pointer;
+    }
+    .sand-btn.alt { background: linear-gradient(180deg, #6CE09A, #27BD66); box-shadow: 0 3px 0 #188B48; }
+
+    /* 主舞台 */
+    #stage-wrap {
+      position: relative; flex: 1; min-height: 220px; width: 100%; overflow: hidden;
+    }
+    #stage {
+      display: block; width: 100%; height: 100%; touch-action: none;
+    }
+    .stage-float-btns {
+      position: absolute; right: 12px; top: 10px; display: flex; flex-direction: column;
+    }
+    .float-pill {
+      border: 2px solid rgba(255, 179, 207, 0.9);
+      background: rgba(255, 255, 255, 0.88);
+      color: #B83B6A; border-radius: 999px;
+      padding: 5px 10px; font-size: 11px; font-weight: 800;
+      margin-bottom: 6px; cursor: pointer;
+      box-shadow: 0 3px 8px rgba(190, 75, 125, 0.14);
+    }
+    .float-pill.rec-on {
+      border-color: #FF2E54; background: #FF3B5C; color: #FFFFFF;
+      animation: pulseBtn 1s infinite;
+    }
+    .receipt-share-row {
+      display: flex; justify-content: space-between; margin-top: 8px;
+    }
+    .share-act-btn {
+      width: 48.5%; border: 2px solid #FF9EC0; background: #FFFFFF; color: #C9386B;
+      border-radius: 12px; padding: 9px 8px; font-size: 12px; font-weight: 800; cursor: pointer;
+    }
+    .share-act-btn.note {
+      border-color: #FF4D88; background: linear-gradient(180deg, #FF7DA8, #FF4683); color: #FFFFFF;
+      box-shadow: 0 3px 0 #C8235D;
+    }
+    .share-act-btn:active { transform: scale(0.97); }
+    .share-tip-line {
+      text-align: center; font-size: 11px; color: #9A5C78; margin-top: 6px;
+    }
+
+    /* 底部食材托盘 */
+    .tray-wrap {
+      flex-shrink: 0; padding: 6px 10px 10px 10px;
+      background: rgba(255, 255, 255, 0.94);
+      border-top: 2.5px solid #FFC2D9;
+      border-radius: 22px 22px 0 0;
+      box-shadow: 0 -6px 18px rgba(215, 92, 142, 0.12);
+    }
+    .tray-tip {
+      font-size: 11px; font-weight: 700; color: #A66080; text-align: center; margin-bottom: 6px;
+    }
+    #ing-tray {
+      display: flex; flex-wrap: wrap; justify-content: space-between;
+    }
+    .ing-item {
+      width: 23.5%; margin-bottom: 6px; padding: 4px 2px 5px 2px;
+      background: #FFF6FA; border: 2px solid #FFD1E3; border-radius: 14px;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      touch-action: none; cursor: pointer;
+      box-shadow: 0 3px 0 rgba(255, 150, 190, 0.25);
+    }
+    .ing-item:active { transform: scale(0.95); background: #FFE6F1; }
+    .ing-canvas { width: 34px; height: 34px; display: block; pointer-events: none; }
+    .ing-label { font-size: 11px; font-weight: 800; color: #6B324D; margin-top: 1px; pointer-events: none; }
+
+    /* 弹窗通用 */
+    .modal {
+      position: fixed; inset: 0; z-index: 50; display: none;
+      align-items: center; justify-content: center; padding: 18px;
+      background: rgba(74, 37, 56, 0.45);
+    }
+    .modal.open { display: flex; }
+    .modal-box {
+      width: 100%; max-width: 380px; max-height: 82vh;
+      background: #FFF8FB; border: 3px solid #FF9EC0; border-radius: 24px;
+      display: flex; flex-direction: column; overflow: hidden;
+      box-shadow: 0 14px 36px rgba(105, 32, 68, 0.28);
+    }
+    .modal-head {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 12px 16px; background: linear-gradient(180deg, #FFE8F2, #FFD9EA);
+      border-bottom: 2px solid #FFB8D2;
+    }
+    .modal-title { font-size: 16px; font-weight: 800; color: #52263C; }
+    .modal-close {
+      border: 2px solid #FF9EC0; background: #FFFFFF; color: #C9386B;
+      border-radius: 999px; padding: 4px 12px; font-size: 12px; font-weight: 800; cursor: pointer;
+    }
+    .modal-body { padding: 12px 14px; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+
+    /* 图鉴网格 */
+    #dex-summary { font-size: 12px; font-weight: 700; color: #A65E7D; margin-bottom: 10px; text-align: center; }
+    #dex-grid { display: flex; flex-wrap: wrap; justify-content: space-between; }
+    .dex-card {
+      width: 48.5%; margin-bottom: 10px; padding: 8px;
+      background: #FFFFFF; border: 2px solid #FFD1E3; border-radius: 16px;
+      text-align: center; position: relative;
+    }
+    .dex-card.locked { background: #F7F1F4; border-color: #E5D6DE; }
+    .dex-thumb { width: 76px; height: 76px; display: block; margin: 0 auto; }
+    .dex-rarity {
+      position: absolute; top: 6px; right: 6px; font-size: 10px; font-weight: 800;
+      padding: 2px 6px; border-radius: 999px; background: #FFE6F1; color: #C9386B;
+    }
+    .dex-name { font-size: 13px; font-weight: 800; color: #4A2538; margin-top: 2px; }
+    .dex-hint { font-size: 10px; color: #9A5C78; margin-top: 3px; line-height: 1.35; }
+
+    /* 工坊升级与皮肤 */
+    .sec-label { font-size: 13px; font-weight: 800; color: #B83B6A; margin: 4px 0 8px 0; }
+    .up-row {
+      display: flex; align-items: center; justify-content: space-between;
+      background: #FFFFFF; border: 2px solid #FFD4E5; border-radius: 16px;
+      padding: 10px; margin-bottom: 8px;
+    }
+    .up-info { flex: 1; margin-right: 10px; }
+    .up-title { font-size: 13px; font-weight: 800; color: #4A2538; }
+    .up-lv { font-size: 11px; color: #FF5C8D; margin-left: 4px; }
+    .up-desc { font-size: 11px; color: #8F5B73; margin-top: 2px; }
+    .up-btn {
+      border: none; border-radius: 12px; padding: 8px 12px; font-size: 12px; font-weight: 800;
+      color: #FFFFFF; background: linear-gradient(180deg, #FF7CA8, #FF4D88);
+      box-shadow: 0 3px 0 #C92A62; cursor: pointer; white-space: nowrap;
+    }
+    .up-btn:disabled { background: #DEC5D0; box-shadow: none; color: #FFFFFF; cursor: default; }
+    .up-btn.maxed { background: #4CD47E; box-shadow: none; }
+    #theme-list { display: flex; flex-wrap: wrap; justify-content: space-between; }
+    .theme-chip {
+      width: 48.5%; margin-bottom: 8px; padding: 10px 8px; border-radius: 14px;
+      border: 2.5px solid #FFB3CF; font-size: 12px; font-weight: 800; color: #4A2538; cursor: pointer;
+    }
+
+    /* 结算小票 */
+    #receipt-canvas { width: 100%; max-width: 320px; height: auto; display: block; margin: 0 auto; border-radius: 14px; }
+    #receipt-reward {
+      text-align: center; font-size: 15px; font-weight: 800; color: #D97706;
+      background: #FFFBEB; border: 2px solid #FDE68A; border-radius: 12px;
+      padding: 6px 10px; margin: 10px 0 8px 0;
+    }
+    .receipt-actions { display: flex; justify-content: center; margin-top: 10px; }
+    .primary-btn {
+      border: none; border-radius: 999px; padding: 10px 26px; font-size: 14px; font-weight: 800;
+      color: #FFFFFF; background: linear-gradient(180deg, #FF7CA8, #FF4D88);
+      box-shadow: 0 4px 0 #C92A62; cursor: pointer;
+    }
+    .primary-btn:active { transform: translateY(2px); box-shadow: none; }
+
+    .rank-tabs { display: flex; justify-content: center; margin-bottom: 10px; }
+    .rank-tab {
+      border: 2px solid #FFB8D2; background: #FFFFFF; color: #9A5575;
+      border-radius: 999px; padding: 5px 16px; font-size: 12px; font-weight: 800;
+      margin: 0 5px; cursor: pointer;
+    }
+    .rank-tab.active {
+      border-color: #FF4D88; background: linear-gradient(180deg, #FF7DA8, #FF4683); color: #FFFFFF;
+    }
+    .rank-list { max-height: 245px; overflow-y: auto; }
+    .rank-row {
+      display: flex; align-items: center; justify-content: space-between;
+      background: #FFFFFF; border: 2px solid #FFE0EC; border-radius: 12px;
+      padding: 8px 12px; margin-bottom: 6px;
+    }
+    .rank-row.top1 { background: #FFFBEB; border-color: #FCD34D; }
+    .rank-no { font-size: 13px; font-weight: 900; color: #E05A2B; width: 42px; }
+    .rank-nick { flex: 1; font-size: 12px; font-weight: 700; color: #4A2538; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .rank-score { font-size: 13px; font-weight: 900; color: #FF4D88; margin-left: 8px; }
+    .rank-me-bar {
+      display: flex; align-items: center; justify-content: space-between;
+      background: #FFF0F6; border: 2px solid #FF9EC0; border-radius: 14px;
+      padding: 9px 12px; margin-top: 8px; font-size: 12px; font-weight: 800; color: #B83B6A;
+    }
+
+    /* Toast 与无遮罩关注轻浮条 */
+    #toast {
+      position: fixed; left: 50%; top: calc(env(safe-area-inset-top, 0px) + 104px);
+      transform: translate(-50%, -10px); opacity: 0; pointer-events: none; z-index: 80;
+      background: rgba(74, 37, 56, 0.88); color: #FFFFFF;
+      padding: 7px 16px; border-radius: 999px; font-size: 12px; font-weight: 700;
+      transition: all 0.2s ease;
+    }
+    #toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+    #follow-bar {
+      position: fixed; left: 12px; right: 12px; top: calc(env(safe-area-inset-top, 0px) + 56px);
+      z-index: 70; display: none; align-items: center; justify-content: space-between;
+      background: rgba(255, 255, 255, 0.96); border: 2px solid #FF8EB2; border-radius: 16px;
+      padding: 8px 12px; box-shadow: 0 8px 20px rgba(180, 62, 112, 0.2);
+    }
+    #follow-bar.show { display: flex; }
+    .follow-txt { font-size: 12px; font-weight: 700; color: #52263C; flex: 1; margin-right: 8px; }
+    .follow-go {
+      border: none; border-radius: 999px; padding: 5px 12px; font-size: 12px; font-weight: 800;
+      background: #FF4D88; color: #FFFFFF; cursor: pointer; margin-right: 6px;
+    }
+    .follow-close {
+      border: none; background: transparent; color: #A66080; font-size: 12px; font-weight: 700; cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <div class="top-bar">
+      <div class="top-left">
+        <div class="pill coin">糯米币 <span id="hud-coins">120</span></div>
+        <div class="pill" id="hud-level">第 1 关</div>
+      </div>
+      <div class="top-right">
+        <button class="pill-btn" id="btn-dex">图鉴 <span id="hud-dex">1/18</span></button>
+        <button class="pill-btn" id="btn-upgrade">工坊</button>
+        <button class="pill-btn" id="btn-sound">音效</button>
+      </div>
+    </div>
+
+    <div class="mode-bar">
+      <div class="mode-tabs">
+        <button class="mode-tab active" id="tab-shop">甜品铺闯关</button>
+        <button class="mode-tab" id="tab-sandbox">自由捏捏乐</button>
+      </div>
+      <div class="mini-actions">
+        <button class="mini-btn gift" id="btn-follow-gift">关注领限定</button>
+        <button class="mini-btn" id="btn-rank">排行榜</button>
+        <button class="mini-btn" id="btn-receipt">小票</button>
+      </div>
+    </div>
+
+    <div id="order-card">
+      <div class="order-head">
+        <canvas id="order-avatar" width="88" height="88"></canvas>
+        <div class="order-meta">
+          <div id="order-title">第 1 关 · 桃桃兔「开张第一单」</div>
+          <div id="order-tip">喂草莓，甩一甩或揉头让它开心！</div>
+        </div>
+      </div>
+      <div class="order-body">
+        <div class="order-reqs">
+          <div id="order-flavors"></div>
+          <div class="bar-row" id="bar-bounce-row">
+            <div class="bar-track"><div class="bar-fill b" id="bar-bounce"></div></div>
+            <div class="bar-txt" id="txt-bounce">Q弹 0/40</div>
+          </div>
+          <div class="bar-row" id="bar-stretch-row">
+            <div class="bar-track"><div class="bar-fill s" id="bar-stretch"></div></div>
+            <div class="bar-txt" id="txt-stretch">拉丝 0/0</div>
+          </div>
+          <div class="bar-row" id="bar-mood-row">
+            <div class="bar-track"><div class="bar-fill m" id="bar-mood"></div></div>
+            <div class="bar-txt" id="txt-mood">开心 35/60</div>
+          </div>
+        </div>
+        <button id="btn-serve" disabled>调配中</button>
+      </div>
+    </div>
+
+    <div id="sandbox-bar">
+      <div class="sand-hint">多只团子同屏互撞，点食材投喂</div>
+      <div class="sand-btns">
+        <button class="sand-btn alt" id="btn-sand-add">加一只</button>
+        <button class="sand-btn" id="btn-sand-bounce">一起跳</button>
+      </div>
+    </div>
+
+    <div id="stage-wrap">
+      <canvas id="stage"></canvas>
+      <div class="stage-float-btns">
+        <button class="float-pill" id="btn-record">录屏</button>
+        <button class="float-pill" id="btn-reset-mochi">换新团子</button>
+      </div>
+    </div>
+
+    <div class="tray-wrap">
+      <div class="tray-tip">点/拖食材喂食 · 拍甩=Q弹 · 按住往外拽=拉丝 · 轻揉=开心</div>
+      <div id="ing-tray"></div>
+    </div>
+  </div>
+
+  <!-- 变异图鉴弹窗 -->
+  <div class="modal" id="modal-dex">
+    <div class="modal-box">
+      <div class="modal-head">
+        <div class="modal-title">果冻团子图鉴</div>
+        <button class="modal-close" data-close="modal-dex">关闭</button>
+      </div>
+      <div class="modal-body">
+        <div id="dex-summary">已收集 1 / 18 种果冻团子</div>
+        <div id="dex-grid"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 工坊升级与皮肤弹窗 -->
+  <div class="modal" id="modal-shop">
+    <div class="modal-box">
+      <div class="modal-head">
+        <div class="modal-title">甜品工坊升级</div>
+        <button class="modal-close" data-close="modal-shop">关闭</button>
+      </div>
+      <div class="modal-body">
+        <div class="follow-promo-card" id="shop-follow-card">
+          <div class="follow-promo-txt">
+            <div class="follow-promo-title">关注 Alex 游戏百宝箱 领双重大礼</div>
+            <div class="follow-promo-sub">立得 300 糯米币 + 限定「星钻独角兽团」</div>
+          </div>
+          <button class="follow-promo-btn" id="btn-shop-follow">立即领取</button>
+        </div>
+        <div class="sec-label">手感与收益升级</div>
+        <div id="upgrade-list"></div>
+        <div class="sec-label">马卡龙甜品台皮肤</div>
+        <div id="theme-list"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 结算与体检小票弹窗 -->
+  <div class="modal" id="modal-receipt">
+    <div class="modal-box">
+      <div class="modal-head">
+        <div class="modal-title" id="receipt-title">三星完美出餐</div>
+        <button class="modal-close" data-close="modal-receipt">关闭</button>
+      </div>
+      <div class="modal-body">
+        <canvas id="receipt-canvas" width="720" height="980"></canvas>
+        <div id="receipt-reward">获得糯米币 +75</div>
+        <div class="receipt-share-row">
+          <button class="share-act-btn" id="btn-save-receipt">保存小票</button>
+          <button class="share-act-btn note" id="btn-post-receipt">发笔记晒团子</button>
+        </div>
+        <div class="share-tip-line">晒出你的专属团子小票，分享给朋友一起来云捏</div>
+        <div class="follow-promo-card" id="receipt-follow-card" style="margin-top:8px;">
+          <div class="follow-promo-txt">
+            <div class="follow-promo-title">关注 Alex 游戏百宝箱</div>
+            <div class="follow-promo-sub">领限定独角兽团子，更多原创解压小游戏抢先玩</div>
+          </div>
+          <button class="follow-promo-btn" id="btn-receipt-follow">关注领礼</button>
+        </div>
+        <div class="receipt-actions">
+          <button class="primary-btn" id="btn-next-level">下一关</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 关注领限定团子弹窗 -->
+  <div class="modal" id="modal-gift">
+    <div class="modal-box">
+      <div class="modal-head">
+        <div class="modal-title">关注领限定团子</div>
+        <button class="modal-close" data-close="modal-gift">关闭</button>
+      </div>
+      <div class="modal-body">
+        <div class="gift-preview-box">
+          <canvas id="gift-unicorn-canvas" width="180" height="180"></canvas>
+          <div class="up-title" style="font-size:16px;margin-top:4px;">限定 · 星钻独角兽团</div>
+          <div class="up-desc" style="margin-top:3px;">高饱和彩虹马卡龙渐变 + 金色独角 + 专属星芒</div>
+          <div class="gift-perk-list">
+            <div class="gift-perk-item">1. 永久解锁限定「星钻独角兽团」并立即体验</div>
+            <div class="gift-perk-item">2. 立即赠送 300 糯米币（升级工坊、换皮肤）</div>
+            <div class="gift-perk-item">3. 关注 Alex 游戏百宝箱，后续原创小游戏优先更新</div>
+          </div>
+          <button class="primary-btn" id="btn-claim-follow-gift">关注并免费领取</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 全国甜品师排行榜弹窗 -->
+  <div class="modal" id="modal-rank">
+    <div class="modal-box">
+      <div class="modal-head">
+        <div class="modal-title">甜品店长排行榜</div>
+        <button class="modal-close" data-close="modal-rank">关闭</button>
+      </div>
+      <div class="modal-body">
+        <div class="rank-tabs">
+          <button class="rank-tab active" id="rank-tab-day">今日榜</button>
+          <button class="rank-tab" id="rank-tab-all">总榜</button>
+        </div>
+        <div class="rank-list" id="rank-list"></div>
+        <div class="rank-me-bar" id="rank-me-bar">我的排名：加载中…</div>
+        <div class="receipt-share-row">
+          <button class="share-act-btn" id="btn-save-rank">保存榜单图</button>
+          <button class="share-act-btn note" id="btn-post-rank">晒排名发笔记</button>
+        </div>
+        <div class="follow-promo-card" id="rank-follow-card" style="margin-top:8px;">
+          <div class="follow-promo-txt">
+            <div class="follow-promo-title">关注 Alex 游戏百宝箱</div>
+            <div class="follow-promo-sub">领限定独角兽团子 + 300 糯米币，快速冲榜</div>
+          </div>
+          <button class="follow-promo-btn" id="btn-rank-follow">关注领礼</button>
+        </div>
+      </div>
+    </div>
+  </div>
+  <canvas id="rank-export-canvas" width="720" height="980" style="display:none;"></canvas>
+
+  <div id="toast"></div>
+  <div id="follow-bar">
+    <div class="follow-txt">喜欢这颗团子吗？关注 Alex 游戏百宝箱解锁更多原创小游戏</div>
+    <button class="follow-go" id="btn-follow-go">关注</button>
+    <button class="follow-close" id="btn-follow-close">稍后</button>
+  </div>
+
+  <script src="./assets/xhs-bridge.js"></script>
+  <script src="./assets/data.js"></script>
+  <script src="./assets/audio.js"></script>
+  <script src="./assets/physics.js"></script>
+  <script src="./assets/renderer.js"></script>
+  <script src="./assets/game.js"></script>
+  <script src="assets/xhs-follow-kit.js"></script>
+</body>
+</html>

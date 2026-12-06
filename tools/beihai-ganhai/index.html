@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <title>北海赶海：抽沙抓蟹</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+  <div id="app">
+    <canvas id="game-canvas"></canvas>
+
+    <!-- 顶部状态栏：严格避让小红书原生右上角胶囊 -->
+    <header id="top-hud">
+      <div class="hud-left">
+        <button type="button" class="scene-pill" id="btn-scene">北海金滩</button>
+        <div class="hud-stats">
+          <span class="stat-timer" id="hud-timer">60.0s</span>
+          <span class="stat-coins" id="hud-coins">0 币</span>
+        </div>
+      </div>
+      <div class="hud-right">
+        <button type="button" class="hud-btn" id="btn-sound">声音</button>
+        <button type="button" class="hud-btn" id="btn-record">录屏</button>
+        <button type="button" class="hud-btn" id="btn-codex">图鉴</button>
+      </div>
+    </header>
+
+    <!-- 底部赶海 6 工具栏 -->
+    <footer id="bottom-dock">
+      <div class="tool-grid" id="tool-grid">
+        <button type="button" class="tool-card active" data-tool="sand_pump">
+          <canvas class="tool-thumb" width="42" height="42" data-thumb="sand_pump"></canvas>
+          <span class="tool-name">抽沙枪</span>
+          <span class="tool-lv" id="lv-sand_pump">Lv.1</span>
+        </button>
+        <button type="button" class="tool-card" data-tool="salt_bottle">
+          <canvas class="tool-thumb" width="42" height="42" data-thumb="salt_bottle"></canvas>
+          <span class="tool-name">细盐瓶</span>
+          <span class="tool-lv" id="lv-salt_bottle">Lv.1</span>
+        </button>
+        <button type="button" class="tool-card" data-tool="iron_shovel">
+          <canvas class="tool-thumb" width="42" height="42" data-thumb="iron_shovel"></canvas>
+          <span class="tool-name">小铁铲</span>
+          <span class="tool-lv" id="lv-iron_shovel">Lv.1</span>
+        </button>
+        <button type="button" class="tool-card" data-tool="reef_tongs">
+          <canvas class="tool-thumb" width="42" height="42" data-thumb="reef_tongs"></canvas>
+          <span class="tool-name">赶海夹</span>
+          <span class="tool-lv" id="lv-reef_tongs">Lv.1</span>
+        </button>
+        <button type="button" class="tool-card" data-tool="hand_net">
+          <canvas class="tool-thumb" width="42" height="42" data-thumb="hand_net"></canvas>
+          <span class="tool-name">手抄网</span>
+          <span class="tool-lv" id="lv-hand_net">Lv.1</span>
+        </button>
+        <button type="button" class="tool-card" data-tool="flashlight">
+          <canvas class="tool-thumb" width="42" height="42" data-thumb="flashlight"></canvas>
+          <span class="tool-name">探照灯</span>
+          <span class="tool-lv" id="lv-flashlight">Lv.1</span>
+        </button>
+      </div>
+    </footer>
+
+    <!-- 0. 泥水搓洗特写 + 几两称重 + 手动收放决策弹窗 -->
+    <div class="modal-mask" id="wash-modal">
+      <div class="modal-panel wash-panel">
+        <div class="modal-head">
+          <span class="modal-title" id="wash-title">刚挖出货，手指划动搓洗泥沙！</span>
+          <span class="title-badge" id="wash-badge">搓洗中</span>
+        </div>
+        <div class="wash-bar-bg"><div class="wash-bar-fill" id="wash-bar-fill"></div></div>
+        <div class="wash-stage-wrap">
+          <canvas id="wash-canvas" width="320" height="230"></canvas>
+        </div>
+        <div class="wash-info" id="wash-info">
+          <div class="wash-info-main" id="wash-info-main">泥沙遮住了真身，来回划动或甩水洗净看看</div>
+          <div class="wash-info-sub" id="wash-info-sub">洗净后可查看几两重量与北海菜市参考价</div>
+        </div>
+        <div class="modal-btn-row" id="wash-actions">
+          <button type="button" class="btn-warm" id="btn-quick-wash">甩水冲净</button>
+          <button type="button" class="btn-sec" id="btn-release-catch" style="display:none;">放生回大海</button>
+          <button type="button" class="btn-pri" id="btn-keep-catch" style="display:none;">收进海鲜桶</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 0b. 实时海鲜桶查看弹窗 -->
+    <div class="modal-mask" id="bucket-modal">
+      <div class="modal-panel">
+        <div class="modal-head">
+          <span class="modal-title">我的赶海海鲜桶</span>
+          <button type="button" class="close-btn" id="btn-close-bucket">关闭</button>
+        </div>
+        <div class="wallet-bar" id="bucket-summary-bar">暂无海货，快去抽沙抓蟹！</div>
+        <div class="scroll-list" id="bucket-list"></div>
+      </div>
+    </div>
+
+    <!-- 1. 码头过秤与老渔民讲价结算台弹窗 -->
+    <div class="modal-mask" id="result-modal">
+      <div class="modal-panel">
+        <div class="modal-head">
+          <span class="modal-title">北海码头过秤算账</span>
+          <span class="title-badge" id="res-title-badge">湿沙挖宝手</span>
+        </div>
+        <div class="res-hero">
+          <div class="res-coins-row">
+            <span class="res-label">渔民收货总价</span>
+            <strong class="res-big-num" id="res-coins">0 币 (约 0.0 元)</strong>
+          </div>
+          <div class="res-sub-row">
+            <span id="res-weight">实称 0两 (0.00 斤)</span>
+            <span id="res-count">共 0 只 · 最高 x0 连击</span>
+          </div>
+        </div>
+        <button type="button" class="btn-haggle" id="btn-haggle">跟码头老渔民喊个实在价（争取多卖钱）</button>
+        <div class="res-list" id="res-list"></div>
+        <div class="modal-btn-grid">
+          <button type="button" class="btn-sec" id="btn-open-workshop">升级工具</button>
+          <button type="button" class="btn-sec" id="btn-open-scenes">切换滩涂</button>
+          <button type="button" class="btn-warm" id="btn-open-card">720x960 手账卡</button>
+          <button type="button" class="btn-pri" id="btn-play-again">再来一局</button>
+        </div>
+        <button type="button" class="collection-link" id="btn-res-collection">摸鱼解压实验室 · 更多解压小工具</button>
+      </div>
+    </div>
+
+    <!-- 2. 720x960 爆桶手账卡预览弹窗 -->
+    <div class="modal-mask" id="card-modal">
+      <div class="modal-panel">
+        <div class="modal-head">
+          <span class="modal-title">赶海爆桶手账卡</span>
+          <button type="button" class="close-btn" id="btn-close-card">关闭</button>
+        </div>
+        <div class="card-preview-wrap">
+          <canvas id="card-preview-canvas" width="720" height="960"></canvas>
+        </div>
+        <div class="modal-btn-row">
+          <button type="button" class="btn-sec" id="btn-save-card">保存相册</button>
+          <button type="button" class="btn-pri" id="btn-post-card">发图文笔记</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 3. 工具工坊升级弹窗 -->
+    <div class="modal-mask" id="workshop-modal">
+      <div class="modal-panel">
+        <div class="modal-head">
+          <span class="modal-title">赶海工具工坊</span>
+          <button type="button" class="close-btn" id="btn-close-workshop">关闭</button>
+        </div>
+        <div class="wallet-bar">当前北海币：<strong id="ws-wallet">0</strong></div>
+        <div class="scroll-list" id="workshop-list"></div>
+      </div>
+    </div>
+
+    <!-- 4. 4 大滩涂地图选择弹窗 -->
+    <div class="modal-mask" id="scenes-modal">
+      <div class="modal-panel">
+        <div class="modal-head">
+          <span class="modal-title">北海滩涂地图</span>
+          <button type="button" class="close-btn" id="btn-close-scenes">关闭</button>
+        </div>
+        <div class="wallet-bar">当前北海币：<strong id="sc-wallet">0</strong></div>
+        <div class="scroll-list" id="scenes-list"></div>
+      </div>
+    </div>
+
+    <!-- 5. 北海海货图鉴与排行榜弹窗 -->
+    <div class="modal-mask" id="codex-modal">
+      <div class="modal-panel tall">
+        <div class="modal-head">
+          <span class="modal-title" id="codex-title">北海海货图鉴</span>
+          <button type="button" class="close-btn" id="btn-close-codex">关闭</button>
+        </div>
+        <div class="tab-bar">
+          <button type="button" class="tab-btn active" data-ctab="codex">海货图鉴</button>
+          <button type="button" class="tab-btn" data-ctab="rank">赶海榜单</button>
+          <button type="button" class="tab-btn" data-ctab="tools">工具升级</button>
+        </div>
+        <div class="scroll-list" id="codex-body"></div>
+        <button type="button" class="collection-link" id="btn-codex-collection">摸鱼解压实验室 · 更多解压小工具</button>
+      </div>
+    </div>
+
+    <!-- 6. 方案 A+ 合集名片弹窗 -->
+    <div class="modal-mask" id="collection-modal">
+      <div class="modal-panel compact">
+        <div class="modal-head">
+          <span class="modal-title">摸鱼解压实验室</span>
+          <button type="button" class="close-btn" id="btn-close-collection">关闭</button>
+        </div>
+        <p class="coll-desc">日常持续更新生活解压、物理拟音、赶海摸鱼小工具，收藏主页不迷路：</p>
+        <div class="coll-steps">
+          <div class="coll-step">1. 点击屏幕右上角「···」菜单按钮</div>
+          <div class="coll-step">2. 点击作者旁关注进入主页，体验更多解压作品</div>
+        </div>
+        <button type="button" class="btn-pri full-w" id="btn-trigger-guide">在右上角显示指引气泡</button>
+      </div>
+    </div>
+
+    <div class="toast" id="toast"></div>
+  </div>
+
+  <script src="assets/xhs-bridge.js"></script>
+  <script src="assets/config.js"></script>
+  <script src="assets/data.js"></script>
+  <script src="assets/engine.js"></script>
+  <script src="assets/audio.js"></script>
+  <script src="assets/renderer.js"></script>
+  <script src="assets/card.js"></script>
+  <script src="assets/recorder.js"></script>
+  <script src="assets/follow-nudge.js"></script>
+  <script src="assets/game.js"></script>
+</body>
+</html>

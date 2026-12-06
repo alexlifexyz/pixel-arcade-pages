@@ -1,0 +1,365 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="x5-fullscreen" content="true">
+<title>三维弹珠 太空军校生</title>
+<style>
+  :root {
+    --gold: #ffd60a;
+    --text-sub: #8e97a1;
+    --bg: #05070c;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    margin: 0; padding: 0; height: 100%; width: 100%;
+    background: var(--bg); color: #fff; overflow: hidden;
+    touch-action: manipulation; overscroll-behavior: none;
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+    -webkit-user-select: none; user-select: none;
+  }
+  #shell {
+    position: relative; height: 100%; width: 100%;
+    display: flex; flex-direction: column;
+    padding-top: calc(env(safe-area-inset-top, 16px) + 58px);
+    padding-bottom: max(6px, env(safe-area-inset-bottom));
+    background:
+      radial-gradient(70% 38% at 50% 46%, rgba(38, 74, 130, 0.30) 0%, rgba(5, 7, 12, 0) 72%),
+      radial-gradient(120% 60% at 50% 0%, #0d1526 0%, #05070c 62%, #000 100%);
+  }
+
+  /* 顶部 HUD：头像+最高分 / 大分数 / 排行·重开·声音 */
+  #topbar {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 2px 14px 0; flex: 0 0 auto;
+  }
+  #me { display: flex; align-items: center; min-width: 0; flex: 0 1 auto; }
+  #avatar {
+    width: 20px; height: 20px; border-radius: 50%;
+    background: #191f2b; border: 1px solid rgba(255, 214, 10, 0.35);
+    object-fit: cover; flex: 0 0 auto;
+  }
+  #nick { display: none; }
+  #best {
+    font-size: 10px; color: #8b949f; margin-left: 6px; letter-spacing: 0.2px;
+    max-width: 110px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
+  }
+  #btns { display: flex; flex: 0 0 auto; }
+  .icon-btn {
+    flex: 0 0 auto; height: 28px; min-width: 44px; margin-left: 5px;
+    padding: 0 7px; border-radius: 14px;
+    border: 1px solid rgba(255, 255, 255, 0.20);
+    background: rgba(255, 255, 255, 0.07);
+    color: #eef3f8; font-size: 11px; font-weight: 700; letter-spacing: 0.3px;
+    font-family: inherit;
+  }
+  .icon-btn:active { background: rgba(255, 255, 255, 0.20); transform: scale(0.96); }
+  .icon-btn.rec { border-color: rgba(255, 82, 82, 0.55); color: #ff8a80; background: rgba(255, 82, 82, 0.10); }
+  .icon-btn.rec.on { border-color: #ff5252; color: #fff; background: #e53935; }
+  #recbadge {
+    position: absolute; left: 50%; top: 8px; transform: translateX(-50%);
+    padding: 5px 12px; border-radius: 12px; z-index: 7; display: none;
+    background: rgba(0, 0, 0, 0.62); border: 1px solid rgba(255, 82, 82, 0.7);
+    color: #ff8a80; font-size: 12px; font-weight: 700; letter-spacing: 0.5px;
+  }
+  #recbadge.show { display: block; }
+  .icon-btn.gold {
+    border-color: rgba(255, 214, 10, 0.55); color: var(--gold);
+    background: rgba(255, 214, 10, 0.10);
+  }
+
+  /* 大分数条 */
+  #scorebar {
+    flex: 0 0 auto; display: flex; align-items: baseline; justify-content: flex-start;
+    padding: 2px 14px 2px 16px;
+  }
+  #score {
+    font-family: ui-monospace, Menlo, Consolas, monospace;
+    font-size: 30px; font-weight: 800; letter-spacing: 1px; color: var(--gold);
+    line-height: 1; text-shadow: 0 0 18px rgba(255, 214, 10, 0.35);
+  }
+  #balls {
+    margin-left: auto;
+    font-size: 12px;
+    letter-spacing: .5px;
+    color: rgba(255,255,255,.62);
+    white-space: nowrap;
+    padding-right: 6px;
+  }
+#scoreLabel {
+    font-size: 10px; color: #79828d; letter-spacing: 2px; margin-left: 8px;
+  }
+
+  /* 台面舞台 */
+  #stage {
+    flex: 1 1 auto; position: relative; min-height: 0;
+    display: flex; align-items: center; justify-content: center;
+    overflow: hidden; padding: 0 4px;
+  }
+  #stage::before {
+    content: ''; position: absolute; left: 50%; top: 50%;
+    width: 92%; height: 78%; transform: translate(-50%, -50%);
+    background: radial-gradient(50% 50% at 50% 50%, rgba(255, 214, 10, 0.10) 0%, rgba(255, 214, 10, 0) 70%);
+    filter: blur(6px); pointer-events: none;
+  }
+  #board {
+    position: relative; flex: 0 0 auto;
+    background: #000; border-radius: 12px; overflow: hidden;
+    border: 1px solid rgba(255, 214, 10, 0.28);
+    box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.9), 0 10px 34px rgba(0, 0, 0, 0.8), 0 0 22px rgba(255, 214, 10, 0.10);
+  }
+  #canvas {
+    filter: brightness(1.34) contrast(1.10) saturate(1.16);
+    position: absolute; left: 0; top: 0;
+    display: block; background: #000; outline: none;
+  }
+
+  /* 左右半屏触控挡板 */
+  /* 底部留出一条不被挡板热区盖住的地带，手指直接点在台面上，引擎自己就能把球放出去 */
+  #glow {
+    position: absolute; inset: 0; z-index: 2; pointer-events: none;
+    background: rgba(255, 255, 255, 0.14); mix-blend-mode: screen;
+  }
+  .touch-zone { position: absolute; top: 0; bottom: 0; width: 50%; z-index: 3; }
+  .touch-zone.left { left: 0; }
+  .touch-zone.right { right: 0; }
+  .touch-zone::after { content: none; }
+  .touch-zone.left::after { left: 14px; }
+  .touch-zone.right::after { right: 14px; }
+  #tapcue {
+    position: absolute; left: 0; right: 0; bottom: 8px; text-align: center;
+    font-size: 10px; color: rgba(255, 255, 255, 0.26); letter-spacing: 1px;
+    pointer-events: none; z-index: 4;
+  }
+  .touch-zone.pressing::after { background: rgba(255, 214, 10, 0.85); box-shadow: 0 0 12px rgba(255, 214, 10, 0.55); }
+
+  /* 底部控制台 */
+  #dock {
+    flex: 0 0 auto; padding: 0 12px 4px;
+  }
+  #launch {
+    position: relative; display: block; width: 100%; height: 44px;
+    border-radius: 25px; overflow: hidden;
+    border: 1px solid rgba(255, 214, 10, 0.42);
+    background: linear-gradient(180deg, rgba(255, 214, 10, 0.10) 0%, rgba(255, 214, 10, 0.02) 100%);
+    color: #fff; font-size: 16px; font-weight: 700; letter-spacing: 3px;
+    font-family: inherit;
+  }
+  #launch #charge {
+    position: absolute; left: 0; top: 0; bottom: 0; width: 0%;
+    background: linear-gradient(90deg, rgba(255, 214, 10, 0.30) 0%, rgba(255, 214, 10, 0.62) 100%);
+    transition: width 0.06s linear;
+  }
+  #launch:active, #launch.pressing { border-color: rgba(255, 214, 10, 0.9); }
+  #launch-label { position: relative; z-index: 1; }
+  #hint {
+    margin-top: 8px; text-align: center;
+    font-size: 11px; color: var(--text-sub); letter-spacing: 0.3px; min-height: 14px;
+  }
+
+  /* 启动遮罩 */
+  #splash {
+    position: absolute; left: 0; right: 0; top: 0; bottom: 0; z-index: 20;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    text-align: center; padding: 0 26px;
+    background: radial-gradient(120% 70% at 50% 30%, #101a2e 0%, #05070c 68%, #000 100%);
+    transition: opacity 0.35s ease;
+  }
+  #splash.hide { opacity: 0; pointer-events: none; }
+  #splash .brand { font-size: 10px; letter-spacing: 4px; color: rgba(255, 214, 10, 0.75); margin-bottom: 12px; }
+  #splash .logo { font-size: 26px; font-weight: 800; letter-spacing: 2px; color: #fff; }
+  #splash .sub { font-size: 12px; color: var(--text-sub); margin-top: 10px; letter-spacing: 0.6px; }
+  #start-btn {
+    margin-top: 22px; padding: 0 34px; height: 46px; border-radius: 23px;
+    border: 1px solid rgba(255, 214, 10, 0.55);
+    background: rgba(255, 214, 10, 0.10);
+    color: #fff; font-size: 15px; font-weight: 700; letter-spacing: 2px;
+    font-family: inherit;
+  }
+  #steps { color: #8e8e93; font-size: 11px; letter-spacing: 0.5px; margin-top: 16px; }
+  #load-note { color: #c7d0da; font-size: 12px; margin-top: 14px; min-height: 18px; line-height: 18px; }
+  #load-note.err { color: #ff8b7b; }
+  #diag {
+    display: none; margin: 14px auto 0; width: 100%; max-width: 320px;
+    max-height: 40vh; overflow: auto; text-align: left;
+    font-family: ui-monospace, Menlo, monospace; font-size: 12px; line-height: 17px;
+    color: #e6edf3; background: rgba(255, 255, 255, 0.07);
+    border: 1px solid rgba(255, 255, 255, 0.18); border-radius: 12px;
+    padding: 10px 12px; -webkit-overflow-scrolling: touch;
+    white-space: pre-wrap; word-break: break-all;
+  }
+  #diag.on { display: block; }
+
+  /* 排行榜 */
+  #pause-sheet {
+    position: fixed; left: 0; right: 0; top: 0; bottom: 0; z-index: 55;
+    display: none; align-items: center; justify-content: center; flex-direction: column;
+    background: rgba(4, 5, 9, 0.55); backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px);
+  }
+  #pause-sheet.on { display: flex; }
+  #pause-word { font-size: 15px; letter-spacing: 6px; color: rgba(255, 255, 255, 0.72); }
+  #pause-go {
+    margin-top: 16px; height: 44px; padding: 0 30px; border: 0; border-radius: 12px;
+    background: linear-gradient(180deg, #ffd60a, #f0b000); color: #16170c;
+    font-size: 15px; font-weight: 800; letter-spacing: 1px; font-family: inherit;
+  }
+  #over-sheet {
+    position: fixed; left: 0; right: 0; top: 0; bottom: 0; z-index: 60;
+    display: none; align-items: center; justify-content: center;
+    background: rgba(4, 5, 9, 0.86); padding: 20px;
+  }
+  #over-sheet.on { display: flex; }
+  #over-panel {
+    width: 100%; max-width: 330px; text-align: center;
+    background: linear-gradient(180deg, #141a26 0%, #0a0d14 100%);
+    border: 1px solid rgba(255, 214, 10, 0.34); border-radius: 20px;
+    padding: 22px 20px 18px; box-shadow: 0 24px 60px rgba(0, 0, 0, 0.85);
+  }
+  #over-kicker { font-size: 12px; letter-spacing: 4px; color: rgba(255, 255, 255, 0.5); }
+  #over-score { font-family: ui-monospace, monospace; font-size: 46px; font-weight: 800; color: #ffd60a; margin: 8px 0 2px; text-shadow: 0 0 24px rgba(255, 214, 10, 0.45); }
+  #over-best { font-size: 12px; color: rgba(255, 255, 255, 0.6); }
+  #over-tip { font-size: 11px; color: rgba(255, 255, 255, 0.38); margin-top: 10px; }
+  #over-btns { display: flex; gap: 10px; margin-top: 18px; }
+  #over-again {
+    flex: 1 1 auto; height: 46px; border: 0; border-radius: 13px;
+    background: linear-gradient(180deg, #ffd60a, #f0b000); color: #16170c;
+    font-size: 16px; font-weight: 800; letter-spacing: 1px;
+  }
+  #over-shot {
+    flex: 0 0 104px; height: 46px; border-radius: 13px;
+    border: 1px solid rgba(255, 255, 255, 0.22); background: rgba(255, 255, 255, 0.06);
+    color: #e8edf4; font-size: 14px; font-weight: 700;
+  }
+  #over-close {
+    margin-top: 12px; background: none; border: 0; color: rgba(255, 255, 255, 0.42);
+    font-size: 12px; letter-spacing: 1px;
+  }
+  #rank-sheet {
+    position: fixed; left: 0; right: 0; top: 0; bottom: 0; z-index: 40;
+    display: none; background: rgba(0, 0, 0, 0.72);
+  }
+  #rank-sheet.on { display: block; }
+  #rank-panel {
+    position: absolute; left: 12px; right: 12px; top: 10%; bottom: 10%;
+    display: flex; flex-direction: column;
+    background: #0b1018; border: 1px solid rgba(255, 214, 10, 0.30);
+    border-radius: 18px; padding: 14px 12px 10px;
+    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.8);
+  }
+  #rank-title { font-size: 15px; font-weight: 800; letter-spacing: 2px; color: #fff; text-align: center; }
+  #rank-sub { font-size: 10px; color: var(--text-sub); text-align: center; margin-top: 5px; letter-spacing: 0.5px; }
+  #rank-list { flex: 1 1 auto; overflow: auto; margin-top: 12px; -webkit-overflow-scrolling: touch; }
+  .rank-row {
+    display: flex; align-items: center; padding: 7px 8px; border-radius: 10px;
+    margin-bottom: 5px; background: rgba(255, 255, 255, 0.04);
+  }
+  .rank-row.me { background: rgba(255, 214, 10, 0.12); border: 1px solid rgba(255, 214, 10, 0.32); }
+  .rank-no { width: 26px; font-family: ui-monospace, monospace; font-size: 13px; color: var(--gold); font-weight: 700; text-align: center; }
+  .rank-av { width: 26px; height: 26px; border-radius: 50%; background: #1a212d; object-fit: cover; margin-right: 8px; }
+  .rank-name { flex: 1 1 auto; font-size: 12px; color: #dfe6ee; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .rank-score { font-family: ui-monospace, monospace; font-size: 13px; color: #fff; font-weight: 700; }
+  #rank-close {
+    margin-top: 10px; height: 40px; border-radius: 20px; flex: 0 0 auto;
+    border: 1px solid rgba(255, 255, 255, 0.20); background: rgba(255, 255, 255, 0.06);
+    color: #e7edf4; font-size: 13px; letter-spacing: 2px; font-family: inherit;
+  }
+
+  /* 致命错误浮层 */
+  #fatal {
+    position: fixed; left: 12px; right: 12px; top: 38%; z-index: 9999;
+    display: none; padding: 12px;
+    background: #1c1c1e; border: 1px solid rgba(255, 120, 100, 0.5); border-radius: 12px;
+    color: #ff8b7b; font-size: 12px; line-height: 18px; word-break: break-all;
+  }
+  #fatal.show { display: block; }
+</style>
+</head>
+<body>
+<div id="shell">
+
+<div id="topbar">
+  <div id="me">
+    <img id="avatar" alt="" src="data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='48' height='48'><rect width='48' height='48' fill='%23191f2b'/></svg>">
+    <span id="nick">玩家</span>
+    <span id="best">最高 0</span>
+  </div>
+  <div id="btns">
+    <button class="icon-btn gold" id="btn-rank" type="button">排行榜</button>
+    <button class="icon-btn" id="btn-pause" type="button">暂停</button>
+    <button class="icon-btn" id="btn-restart" type="button">重开</button>
+    <button class="icon-btn" id="btn-sound" type="button">声音</button>
+    <button class="icon-btn rec" id="btn-record" type="button">录屏</button>
+  </div>
+</div>
+
+<div id="scorebar">
+  <span id="score">0</span><span id="scoreLabel">SCORE</span>
+  <span id="balls">第 1 颗 · 共 3 颗</span>
+</div>
+
+<div id="stage">
+  <div id="board">
+    <canvas id="canvas" tabindex="-1"></canvas>
+    <div id="glow"></div>
+    <div class="touch-zone left" id="zone-left"></div>
+    <div class="touch-zone right" id="zone-right"></div>
+  </div>
+  <div id="splash">
+    <div class="brand">ALEX 游戏百宝箱</div>
+    <div class="logo">三维弹珠 · 太空军校生</div>
+    <div class="sub">按住发射，把弹珠送上轨道</div>
+    <button id="start-btn" type="button">开始游戏</button>
+    
+    <div id="load-note">点开始，弹珠台就位</div>
+    
+  </div>
+</div>
+
+<div id="dock">
+  <button id="launch" type="button">
+    <i id="charge"></i>
+    <span id="launch-label">按住发射</span>
+  </button>
+  <div id="hint">左右半屏是挡板 · 按住【发射】蓄力，松手发球</div>
+</div>
+
+<div id="rank-sheet">
+  <div id="rank-panel">
+    <div id="rank-title">排行</div>
+    <div id="rank-sub">每日榜单 · 取你本局最高分</div>
+    <div id="rank-list"></div>
+    <button id="rank-close" type="button">关闭</button>
+  </div>
+</div>
+
+<div id="pause-sheet">
+  <div id="pause-word">已 暂 停</div>
+  <button id="pause-go" type="button">继续打</button>
+</div>
+
+<div id="over-sheet">
+  <div id="over-panel">
+    <div id="over-kicker">本局结束</div>
+    <div id="over-score">0</div>
+    <div id="over-best">最高 0</div>
+    <div id="over-tip">三颗球用完了，再来一局接着打</div>
+    <div id="over-btns">
+      <button id="over-again" type="button">再来一局</button>
+      <button id="over-shot" type="button">截图</button>
+    </div>
+    <button id="over-close" type="button">先看看台面</button>
+  </div>
+</div>
+
+<div id="fatal"></div>
+</div>
+
+<script src="assets/xhs-bridge.js"></script>
+<script src="assets/audio-data.js"></script>
+<script src="assets/app.js"></script>
+<script defer src="assets/engine.asm.js"></script>
+<script defer src="assets/engine.js"></script>
+  <script src="assets/xhs-follow-kit.js"></script>
+</body>
+</html>

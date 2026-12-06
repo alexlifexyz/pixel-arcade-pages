@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <title>蜘蛛侠：城市荡丝</title>
+  <link rel="stylesheet" href="./assets/style.css">
+</head>
+<body>
+  <div id="app-container">
+    <!-- 主游戏 Canvas -->
+    <canvas id="game-canvas"></canvas>
+
+    <!-- 顶部 HUD（严格避让小红书原生胶囊，393px 宽度零溢出，横屏自动单行展平） -->
+    <header id="hud">
+      <div class="hud-left">
+        <div class="hud-dist-row">
+          <span class="hud-meters" id="hud-meters">0</span>
+          <span class="hud-unit">米</span>
+          <span class="hud-biome-pill" id="hud-biome">霓虹摩天都市</span>
+        </div>
+        <div class="hud-status-row">
+          <div class="hud-lives" id="hud-lives" aria-label="剩余救援次数"></div>
+          <span class="hud-streak-pill" id="hud-streak">黑洞 0/15</span>
+          <span class="hud-double-pill" id="hud-double" style="display: none;">x2狂飙</span>
+        </div>
+        <div class="hud-combo-badge" id="hud-combo" style="display: none;">PERFECT x2</div>
+        <div class="hud-energy-wrap" id="hud-energy" aria-label="超音速连击能量条">
+          <span class="energy-seg"></span>
+          <span class="energy-seg"></span>
+          <span class="energy-seg"></span>
+          <span class="energy-seg"></span>
+          <span class="energy-seg"></span>
+          <span class="energy-label" id="hud-energy-label">x0</span>
+        </div>
+        <div class="hud-best">最佳 <span id="hud-best-meters">0</span>米 · 最远 <span id="hud-run-max">0</span>米</div>
+      </div>
+
+      <div class="hud-right">
+        <div class="hud-btn-row">
+          <button type="button" class="hud-btn hud-btn-pause" id="btn-pause" aria-label="暂停游戏">暂停</button>
+          <button type="button" class="hud-btn hud-btn-suit" id="btn-suits" aria-label="战衣库">战衣</button>
+          <button type="button" class="hud-btn hud-btn-orient" id="btn-orient" aria-label="切换横竖屏">横屏</button>
+        </div>
+        <div class="hud-btn-row hud-btn-row-sub">
+          <button type="button" class="hud-btn hud-btn-rank" id="btn-leaderboard" aria-label="排行榜">排行</button>
+          <button type="button" class="hud-btn" id="btn-sound" aria-label="声音开关">音效</button>
+          <button type="button" class="hud-btn" id="btn-record" aria-label="59秒录屏"><i class="rec-dot"></i><span id="rec-btn-text">录屏</span></button>
+        </div>
+      </div>
+    </header>
+
+    <!-- 开局轻量指引与读档捷径 -->
+    <div id="hud-guide-wrap">
+      <div id="hud-guide">按住荡丝 · 松手飞跃 · 右下裹丝封锁敌人</div>
+      <div id="ready-actions">
+        <button type="button" class="ready-chip" id="btn-ready-load" style="display: none;">读取上次进度</button>
+        <button type="button" class="ready-chip ready-chip-suit" id="btn-ready-suits">切换战衣</button>
+      </div>
+    </div>
+
+    <!-- 右下角手部射出大蛛网技能悬浮键 -->
+    <button type="button" id="btn-wrap" aria-label="手部发射大蛛网捕获敌人">
+      <span class="wrap-main">蛛网</span>
+      <span class="wrap-sub" id="wrap-sub">网住敌弹</span>
+    </button>
+
+    <!-- 暂停与存档菜单弹窗 -->
+    <div id="modal-pause" class="modal-backdrop" role="dialog" aria-modal="true">
+      <div class="panel-card pause-card">
+        <button type="button" class="modal-close-btn" id="btn-close-pause" aria-label="继续游戏">×</button>
+        <div class="panel-kicker">MISSION PAUSED</div>
+        <h2 class="panel-heading">高空巡航暂停</h2>
+        <div class="pause-summary-bar">
+          <div class="ps-item">
+            <span class="ps-label">当前里程</span>
+            <span class="ps-val" id="pause-meters">0 米</span>
+          </div>
+          <div class="ps-item">
+            <span class="ps-label">当前生态</span>
+            <span class="ps-val" id="pause-biome">霓虹都市</span>
+          </div>
+          <div class="ps-item">
+            <span class="ps-label">当前战衣</span>
+            <span class="ps-val" id="pause-suit">经典蓝红</span>
+          </div>
+        </div>
+
+        <button type="button" class="btn-restart btn-resume" id="btn-resume">继续荡丝</button>
+
+        <div class="pause-tool-row">
+          <button type="button" class="btn-sub" id="btn-pause-suits">战衣库</button>
+          <button type="button" class="btn-sub btn-post" id="btn-pause-restart">重新开局</button>
+        </div>
+
+        <div class="save-section">
+          <div class="save-section-title">本地存档槽位（随时保存 · 下次续飞）</div>
+          <div class="save-slots-list" id="save-slots-list"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 战衣库弹窗 -->
+    <div id="modal-suits" class="modal-backdrop" role="dialog" aria-modal="true">
+      <div class="panel-card suits-card">
+        <button type="button" class="modal-close-btn" id="btn-close-suits" aria-label="关闭战衣库">×</button>
+        <div class="panel-kicker">SUIT ARMORY</div>
+        <h2 class="panel-heading">战衣皮肤图鉴</h2>
+        <div class="suits-sub-tip">累计里程、黑洞穿梭与封锁敌人即可免费解锁全部 6 套战衣</div>
+        <div class="suits-grid" id="suits-grid"></div>
+      </div>
+    </div>
+
+    <!-- 结算弹窗 -->
+    <div id="modal-gameover" role="dialog" aria-modal="true">
+      <div class="result-card" id="result-card">
+        <button type="button" class="modal-close-btn" id="btn-close-gameover" aria-label="关闭战绩卡">×</button>
+        <div class="res-badge" id="res-biome">霓虹摩天都市</div>
+        <div class="res-title" id="res-title">友善好邻居</div>
+        <div class="res-score-row">
+          <span class="res-meters" id="res-meters">0</span>
+          <span class="res-unit">米</span>
+        </div>
+        <div class="res-record-tag" id="res-record-tag" style="display: none;">刷新个人最佳纪录！</div>
+
+        <div class="res-stats-grid">
+          <div class="res-stat-col">
+            <div class="res-stat-label">最高连击</div>
+            <div class="res-stat-val" id="res-combo">x0</div>
+          </div>
+          <div class="res-stat-col">
+            <div class="res-stat-label">裹丝 / 踩踏</div>
+            <div class="res-stat-val" id="res-drones">0 / 0</div>
+          </div>
+          <div class="res-stat-col">
+            <div class="res-stat-label">黑洞 / 金环</div>
+            <div class="res-stat-val" id="res-rings">0 / 0</div>
+          </div>
+        </div>
+
+        <button type="button" class="btn-restart" id="btn-restart">再来一局</button>
+
+        <div class="res-sub-row">
+          <button type="button" class="btn-sub" id="btn-save-card">保存战绩图</button>
+          <button type="button" class="btn-sub btn-post" id="btn-post-note">发图文笔记</button>
+        </div>
+
+        <button type="button" class="btn-rank-entry" id="btn-gameover-rank">查看四榜排行 · 一键晒榜海报</button>
+
+        <div class="brand-card" id="card-brand" role="button" tabindex="0">
+          <div class="bc-left">
+            <div class="bc-name">Alex 游戏百宝箱</div>
+            <div class="bc-sub">主页已收录 4 款蜘蛛侠经典 + 200 款怀旧合集</div>
+          </div>
+          <div class="bc-arrow">›</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 四榜排行榜弹窗（日榜 / 周榜 / 月榜 / 全年榜） -->
+    <div id="modal-leaderboard" role="dialog" aria-modal="true">
+      <div class="lb-card" id="lb-card">
+        <div class="lb-header">
+          <div class="lb-title-wrap">
+            <div class="lb-kicker">SKYLINE EXPEDITION RANK</div>
+            <div class="lb-heading">高空荡丝排行榜</div>
+          </div>
+          <button type="button" class="modal-close-btn lb-close" id="btn-close-leaderboard" aria-label="关闭排行榜">×</button>
+        </div>
+
+        <div class="lb-tabs" role="tablist">
+          <button type="button" class="lb-tab active" id="lb-tab-day" data-period="day" role="tab">日榜</button>
+          <button type="button" class="lb-tab" id="lb-tab-week" data-period="week" role="tab">周榜</button>
+          <button type="button" class="lb-tab" id="lb-tab-month" data-period="month" role="tab">月榜</button>
+          <button type="button" class="lb-tab" id="lb-tab-all" data-period="all" role="tab">全年榜</button>
+        </div>
+
+        <div class="lb-my-bar" id="lb-my-bar">正在同步我的排位...</div>
+
+        <div class="lb-list" id="lb-list"></div>
+
+        <div class="lb-actions">
+          <button type="button" class="btn-sub" id="btn-lb-save">保存晒榜海报</button>
+          <button type="button" class="btn-sub btn-post" id="btn-lb-post">发晒榜笔记</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 离屏 720x960 高清战绩图与晒榜海报渲染画布 -->
+    <canvas id="score-canvas" width="720" height="960" style="display: none;"></canvas>
+    <canvas id="rank-canvas" width="720" height="960" style="display: none;"></canvas>
+
+    <!-- 浮层通知 Toast -->
+    <div id="toast" class="toast"></div>
+  </div>
+
+  <!-- 经典脚本加载（纯离线沙盒兼容，无 module，无外链） -->
+  <script src="./assets/xhs-bridge.js"></script>
+  <script src="./assets/config.js"></script>
+  <script src="./assets/audio.js"></script>
+  <script src="./assets/follow-nudge.js"></script>
+  <script src="./assets/physics.js"></script>
+  <script src="./assets/renderer.js"></script>
+  <script src="./assets/leaderboard.js"></script>
+  <script src="./assets/game.js"></script>
+</body>
+</html>

@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <title>霓虹方块冲刺</title>
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+  <div id="app">
+    <canvas id="game-canvas"></canvas>
+
+    <div id="top-hud">
+      <div class="hud-row">
+        <div class="hud-left">
+          <button type="button" id="btn-level" class="level-pill">1. 霓虹序曲</button>
+          <span id="attempt-tag" class="attempt-tag">第 1 次</span>
+        </div>
+      </div>
+      <div class="progress-wrap">
+        <div class="progress-bar"><div id="progress-fill" class="progress-fill"></div></div>
+        <span id="progress-text" class="progress-text">0%</span>
+      </div>
+      <div class="hud-actions">
+        <button type="button" id="btn-practice" class="hud-btn">插旗</button>
+        <button type="button" id="btn-board" class="hud-btn">战绩</button>
+        <button type="button" id="btn-rec" class="hud-btn">录屏</button>
+        <button type="button" id="btn-mute" class="hud-btn">声音</button>
+      </div>
+    </div>
+
+    <div id="ready-overlay">
+      <div class="ready-title">霓虹方块冲刺</div>
+      <div id="ready-sub" class="ready-sub">128 BPM · 踩着电音节拍跳跃翻转</div>
+      <button type="button" id="btn-start" class="ready-cta">点击开始冲刺</button>
+      <div class="ready-tip">点击屏幕跳跃 · 长按连续起跳 · 飞船模式按住上升</div>
+    </div>
+
+    <div id="bottom-hint">点击或长按屏幕跳跃 · 随电音节拍冲向终点</div>
+
+    <!-- 选关弹窗 -->
+    <div id="level-modal" class="modal-backdrop" hidden>
+      <div class="modal-panel">
+        <div class="modal-head">
+          <span class="modal-title">选择关卡</span>
+          <button type="button" class="modal-close" id="close-level">×</button>
+        </div>
+        <div id="level-list"></div>
+        <div id="level-brand-slot"></div>
+      </div>
+    </div>
+
+    <!-- 排行榜弹窗 -->
+    <div id="board-modal" class="modal-backdrop" hidden>
+      <div class="modal-panel">
+        <div class="modal-head">
+          <span class="modal-title">挑战排行榜</span>
+          <button type="button" class="modal-close" id="close-board">×</button>
+        </div>
+        <div id="board-list"></div>
+        <div id="board-brand-slot"></div>
+      </div>
+    </div>
+
+    <!-- 通关/战绩卡弹窗 -->
+    <div id="result-modal" class="modal-backdrop" hidden>
+      <div class="modal-panel">
+        <div class="modal-head">
+          <span class="modal-title" id="result-title">挑战战绩卡</span>
+          <button type="button" class="modal-close" id="close-result">×</button>
+        </div>
+        <img id="result-img" class="result-img" alt="战绩卡">
+        <div class="btn-row">
+          <button type="button" id="btn-save-card" class="primary-btn">保存相册</button>
+          <button type="button" id="btn-post-card" class="secondary-btn">发图文笔记</button>
+        </div>
+        <div class="btn-row">
+          <button type="button" id="btn-retry" class="primary-btn">再来一局</button>
+        </div>
+        <div id="result-brand-slot"></div>
+      </div>
+    </div>
+
+    <div id="toast"></div>
+  </div>
+
+  <script src="assets/xhs-bridge.js"></script>
+  <script src="assets/config.js"></script>
+  <script src="assets/follow-nudge.js"></script>
+  <script src="assets/leaderboard.js"></script>
+  <script src="assets/audio.js"></script>
+  <script src="assets/physics.js"></script>
+  <script src="assets/renderer.js"></script>
+  <script src="assets/game.js"></script>
+</body>
+</html>

@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>新掌机多设备布局验收台（手机 / 平板）</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: #0f1117;
+    color: #e5e7eb;
+    font: 13px/1.4 PingFang SC, -apple-system, sans-serif;
+  }
+  header {
+    position: sticky;
+    top: 0;
+    z-index: 50;
+    background: #171a24;
+    border-bottom: 1px solid rgba(255,255,255,0.1);
+    padding: 10px 16px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+  }
+  .brand {
+    font-weight: 700;
+    font-size: 14px;
+    color: #fff;
+    margin-right: 8px;
+  }
+  label {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: #9ca3af;
+  }
+  input, select, button {
+    font: inherit;
+    background: #232838;
+    color: #f3f4f6;
+    border: 1px solid rgba(255,255,255,0.16);
+    border-radius: 8px;
+    padding: 5px 10px;
+    cursor: pointer;
+  }
+  input { cursor: text; width: 190px; }
+  button:hover { background: #2d3448; }
+  button.is-on {
+    background: #3b82f6;
+    border-color: #60a5fa;
+    color: #fff;
+    font-weight: 600;
+  }
+  .preset-bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  main {
+    padding: 18px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 22px;
+    align-items: flex-start;
+    justify-content: center;
+  }
+  .device-card {
+    background: #171a24;
+    border: 1px solid rgba(255,255,255,0.1);
+    border-radius: 14px;
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .device-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  .device-title {
+    font-weight: 700;
+    color: #fff;
+  }
+  .device-meta {
+    font-size: 12px;
+    color: #94a3b8;
+  }
+  .device-actions {
+    display: flex;
+    gap: 6px;
+  }
+  .device-actions button {
+    padding: 3px 8px;
+    font-size: 12px;
+  }
+  .frame-shell {
+    position: relative;
+    box-sizing: content-box;
+    background: #000;
+    border: 2px solid #2e3446;
+    border-radius: 18px;
+    overflow: hidden;
+    box-shadow: 0 12px 32px rgba(0,0,0,0.45);
+  }
+  .frame-shell iframe {
+    display: block;
+    border: 0;
+    transform-origin: 0 0;
+    background: #000;
+  }
+  .tip {
+    padding: 0 18px 18px;
+    text-align: center;
+    color: #94a3b8;
+    font-size: 12px;
+  }
+</style>
+</head>
+<body>
+<header>
+  <span class="brand">新掌机多设备布局验收台</span>
+  <label>
+    游戏目录
+    <input id="tool-id" value="mario-crossover-nes" placeholder="tools 下的目录名">
+  </label>
+  <button id="btn-reload" type="button">加载</button>
+  <label>
+    缩放
+    <select id="scale-sel">
+      <option value="0.55">55%</option>
+      <option value="0.65" selected>65%</option>
+      <option value="0.75">75%</option>
+      <option value="0.9">90%</option>
+      <option value="1">100%</option>
+    </select>
+  </label>
+  <div class="preset-bar" id="mode-bar">
+    <button type="button" data-mode="compare" class="is-on">三机并排对比</button>
+    <button type="button" data-mode="phone">iPhone 15 Pro</button>
+    <button type="button" data-mode="ipad-port">iPad 竖屏 (768x1024)</button>
+    <button type="button" data-mode="ipad-land">iPad 横屏 (1024x768)</button>
+    <button type="button" data-mode="ipad-air">iPad Air 竖/横对比</button>
+  </div>
+</header>
+<main id="board"></main>
+<div class="tip">
+  使用方式：在项目根目录运行 <code>python3 -m http.server 8090</code>，浏览器打开 <code>http://127.0.0.1:8090/shared/handheld/preview-devices.html</code> 即可随时切换验证手机与平板布局。
+</div>
+<script>
+(function () {
+  var PRESETS = {
+    compare: [
+      { name: "iPhone 15 Pro 竖屏", w: 393, h: 852 },
+      { name: "iPad 9/10 竖屏", w: 768, h: 1024 },
+      { name: "iPad 9/10 横屏", w: 1024, h: 768 }
+    ],
+    phone: [
+      { name: "iPhone 15 Pro 竖屏", w: 393, h: 852 },
+      { name: "iPhone SE 竖屏", w: 375, h: 667 }
+    ],
+    "ipad-port": [
+      { name: "iPad 9/10 竖屏", w: 768, h: 1024 },
+      { name: "iPad Air 11 竖屏", w: 820, h: 1180 }
+    ],
+    "ipad-land": [
+      { name: "iPad 9/10 横屏", w: 1024, h: 768 },
+      { name: "iPad Air 11 横屏", w: 1180, h: 820 }
+    ],
+    "ipad-air": [
+      { name: "iPad Air 11 竖屏", w: 820, h: 1180 },
+      { name: "iPad Air 11 横屏", w: 1180, h: 820 }
+    ]
+  };
+
+  var curMode = "compare";
+  var board = document.getElementById("board");
+  var toolInput = document.getElementById("tool-id");
+  var scaleSel = document.getElementById("scale-sel");
+
+  function buildUrl() {
+    var tid = (toolInput.value || "mario-crossover-nes").trim();
+    return "../../tools/" + encodeURIComponent(tid) + "/index.html";
+  }
+
+  function render() {
+    var list = PRESETS[curMode] || PRESETS.compare;
+    var scale = parseFloat(scaleSel.value) || 0.65;
+    var url = buildUrl();
+    board.innerHTML = "";
+
+    list.forEach(function (dev) {
+      var curW = dev.w;
+      var curH = dev.h;
+      var card = document.createElement("section");
+      card.className = "device-card";
+
+      var head = document.createElement("div");
+      head.className = "device-head";
+      var info = document.createElement("div");
+      var title = document.createElement("div");
+      title.className = "device-title";
+      title.textContent = dev.name;
+      var meta = document.createElement("div");
+      meta.className = "device-meta";
+      info.appendChild(title);
+      info.appendChild(meta);
+
+      var actions = document.createElement("div");
+      actions.className = "device-actions";
+      var rotBtn = document.createElement("button");
+      rotBtn.type = "button";
+      rotBtn.textContent = "旋转设备";
+      var refBtn = document.createElement("button");
+      refBtn.type = "button";
+      refBtn.textContent = "刷新";
+      actions.appendChild(rotBtn);
+      actions.appendChild(refBtn);
+
+      head.appendChild(info);
+      head.appendChild(actions);
+
+      var shell = document.createElement("div");
+      shell.className = "frame-shell";
+      var ifr = document.createElement("iframe");
+      ifr.src = url;
+      shell.appendChild(ifr);
+
+      function syncSize() {
+        meta.textContent = curW + " x " + curH + " (" + Math.round(scale * 100) + "%)";
+        shell.style.width = Math.round(curW * scale) + "px";
+        shell.style.height = Math.round(curH * scale) + "px";
+        ifr.style.width = curW + "px";
+        ifr.style.height = curH + "px";
+        ifr.style.transform = "scale(" + scale + ")";
+      }
+
+      rotBtn.addEventListener("click", function () {
+        var t = curW; curW = curH; curH = t;
+        syncSize();
+      });
+      refBtn.addEventListener("click", function () {
+        ifr.src = buildUrl();
+      });
+
+      syncSize();
+      card.appendChild(head);
+      card.appendChild(shell);
+      board.appendChild(card);
+    });
+  }
+
+  document.getElementById("mode-bar").addEventListener("click", function (ev) {
+    var btn = ev.target.closest("[data-mode]");
+    if (!btn) return;
+    curMode = btn.getAttribute("data-mode");
+    var all = document.querySelectorAll("#mode-bar button");
+    for (var i = 0; i < all.length; i++) {
+      all[i].classList.toggle("is-on", all[i] === btn);
+    }
+    render();
+  });
+  document.getElementById("btn-reload").addEventListener("click", render);
+  scaleSel.addEventListener("change", render);
+  render();
+})();
+</script>
+</body>
+</html>

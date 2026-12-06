@@ -1,0 +1,580 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>一口吞掉我：脆皮打工人历险记 | 小红书互动小工具</title>
+  
+  <link rel="stylesheet" href="./assets/style.css" />
+</head>
+
+<body>
+<div id="app-shell">
+  <!-- TOP HEADER BAR：只占品牌与声音，整体避让小红书返回键/分享胶囊 -->
+  <header class="app-header" id="app-header">
+    <div class="flex items-center gap-1.5 min-w-0">
+      <span class="header-badge">🧋</span>
+      <div class="min-w-0">
+        <div class="header-title">一口吞掉我</div>
+        <div class="header-sub" id="header-sub">体外怪癖体检模式</div>
+      </div>
+    </div>
+    <button data-tap="toggleSound()" id="btn-sound" class="neo-btn sound-btn" title="音效开关">🔊</button>
+  </header>
+
+  <!-- 功能键整体下移一行，绝不与原生返回/分享同高 -->
+  <nav class="quick-nav" id="quick-nav">
+    <button data-tap="openLeaderboardModal()" class="neo-btn nav-pill bg-[#FF4769] text-white">📊 排行</button>
+    <button data-tap="openMapModal()" class="neo-btn nav-pill bg-[#38BDF8] text-[#1E1B2E]">🗺️ 10站</button>
+    <button data-tap="openCollectionModal()" class="neo-btn nav-pill bg-[#00C49A] text-white">🏆 <span id="ending-count">0</span>/8</button>
+    <button data-tap="onRecordButton()" id="btn-record" class="neo-btn nav-pill bg-[#FFBE0B] text-[#1E1B2E]">⏺ 录屏</button>
+  </nav>
+
+  <!-- EXTERNAL HOST LIVE STATUS TICKER -->
+  <div class="mx-3 mt-1.5 px-2.5 py-1.5 bg-[#1E1B2E] text-white rounded-xl flex items-center justify-between gap-2 text-[11px] z-20 shadow-sm">
+    <div class="flex items-center gap-1.5 truncate">
+      <span class="px-1.5 py-0.5 rounded bg-[#FF4769] font-black text-[10px] shrink-0" id="host-time">01:30</span>
+      <span class="truncate font-medium" id="host-status">体外阿哲：边刷手机边猛吸全糖黑糖波波奶茶…</span>
+    </div>
+    <span class="text-[#FFBE0B] font-black shrink-0" id="shield-badge">🛡️100%</span>
+  </div>
+
+  <!-- =========================================================
+       STAGE 1: EXTERIOR INTERACTIVE CHECKUP ("戳一戳体检")
+  ========================================================= -->
+  <main id="stage-exterior" class="flex-1 flex flex-col justify-between px-3 py-2 relative overflow-hidden">
+    <!-- Top Speech Bubble -->
+    <div class="neo-card p-2.5 bg-white relative z-20 mt-1">
+      <div class="flex items-start gap-2">
+        <span class="text-xl shrink-0" id="ext-avatar">😵‍💫</span>
+        <div class="flex-1 min-w-0">
+          <div class="flex items-center justify-between">
+            <span class="text-[11px] font-black text-[#FF4769]" id="ext-part-title">脆皮阿哲 · 待检状态</span>
+            <button data-tap="toggleXray()" id="btn-xray" class="neo-card-sm px-2 py-0.5 text-[10px] font-black bg-[#F3E8FF] text-[#6C2BD9]">🩻 X光透视: 关</button>
+          </div>
+          <p class="text-xs font-bold leading-snug mt-1 text-[#1E1B2E]" id="ext-bubble">
+            戳戳我的呆毛、黑眼圈或肚腩看看！点我<span class="text-[#FF4769] underline">张大的嘴巴</span>就能顺着吸管钻进我肚子里！
+          </p>
+        </div>
+      </div>
+    </div>
+
+    <!-- Center Character Stage -->
+    <div id="character-wrapper" class="relative flex-1 flex items-center justify-center my-1">
+      <!-- Left Quick Part Stickers -->
+      <div class="absolute left-0 top-1/2 -translate-y-1/2 flex flex-col gap-2 z-20">
+        <button data-tap="pokePart('hair')" class="neo-btn bg-[#FFBE0B] px-2 py-1.5 rounded-xl text-[11px] font-black text-left">⚡三根呆毛</button>
+        <button data-tap="pokePart('eyes')" class="neo-btn bg-[#E0E7FF] px-2 py-1.5 rounded-xl text-[11px] font-black text-left">🐼熊猫眼圈</button>
+        <button data-tap="pokePart('legs')" class="neo-btn bg-[#FCE7F3] px-2 py-1.5 rounded-xl text-[11px] font-black text-left">🦵抖腿马达</button>
+      </div>
+
+      <!-- Right Quick Part Stickers -->
+      <div class="absolute right-0 top-1/2 -translate-y-1/2 flex flex-col gap-2 z-20">
+        <button data-tap="pokePart('ears')" class="neo-btn bg-[#FFEDD5] px-2 py-1.5 rounded-xl text-[11px] font-black text-right">👂加班红耳</button>
+        <button data-tap="pokePart('belly')" class="neo-btn bg-[#D1FAE5] px-2 py-1.5 rounded-xl text-[11px] font-black text-right">🍲火锅波波肚</button>
+        <button data-tap="enterMouth()" class="neo-btn bg-[#FF4769] text-white px-2 py-1.5 rounded-xl text-[11px] font-black text-right animate-bounce">👄吸入嘴巴!</button>
+      </div>
+
+      <!-- Custom Multi-Layer SVG Character: Fragile Azhe -->
+      <div id="azhe-svg-box" class="azhe-box flex items-center justify-center anim-float relative">
+        <svg viewBox="0 0 260 320" class="w-full h-full overflow-visible">
+          <!-- Shadow -->
+          <ellipse cx="130" cy="306" rx="68" ry="10" fill="rgba(30,27,46,0.16)" />
+
+          <!-- Jittery Legs -->
+          <g id="part-legs" class="cursor-pointer" data-tap="pokePart('legs')">
+            <rect x="92" y="245" width="22" height="52" rx="11" fill="#334155" stroke="#1E1B2E" stroke-width="3.5"/>
+            <rect x="146" y="245" width="22" height="52" rx="11" fill="#334155" stroke="#1E1B2E" stroke-width="3.5"/>
+            <!-- Slippers -->
+            <rect x="82" y="286" width="36" height="16" rx="8" fill="#FFBE0B" stroke="#1E1B2E" stroke-width="3"/>
+            <rect x="142" y="286" width="36" height="16" rx="8" fill="#FFBE0B" stroke="#1E1B2E" stroke-width="3"/>
+          </g>
+
+          <!-- Chubby Hoodie Torso + Transparent Boba/Hotpot Belly -->
+          <g id="part-belly" class="cursor-pointer" data-tap="pokePart('belly')">
+            <path d="M68 158 C56 195, 62 256, 130 256 C198 256, 204 195, 192 158 Z" fill="#6C2BD9" stroke="#1E1B2E" stroke-width="4" class="skin-layer"/>
+            <!-- Arms -->
+            <path d="M68 166 C42 182, 42 214, 64 218" fill="none" stroke="#1E1B2E" stroke-width="14" stroke-linecap="round" class="skin-layer"/>
+            <path d="M68 166 C42 182, 42 214, 64 218" fill="none" stroke="#8B5CF6" stroke-width="8" stroke-linecap="round" class="skin-layer"/>
+            <path d="M192 166 C218 182, 218 214, 196 218" fill="none" stroke="#1E1B2E" stroke-width="14" stroke-linecap="round" class="skin-layer"/>
+            <path d="M192 166 C218 182, 218 214, 196 218" fill="none" stroke="#8B5CF6" stroke-width="8" stroke-linecap="round" class="skin-layer"/>
+
+            <!-- Transparent Belly Tank -->
+            <ellipse cx="130" cy="208" rx="44" ry="36" fill="#FDE68A" stroke="#1E1B2E" stroke-width="3.5"/>
+            <!-- Liquid wave -->
+            <path d="M88 210 Q110 202, 130 210 T172 210 C170 232, 152 242, 130 242 C108 242, 90 232, 88 210 Z" fill="#D97706" opacity="0.85"/>
+            <!-- Boba Pearls & Chili inside belly -->
+            <circle cx="112" cy="224" r="6" fill="#1E1B2E"/>
+            <circle cx="128" cy="230" r="6.5" fill="#1E1B2E"/>
+            <circle cx="145" cy="223" r="6" fill="#1E1B2E"/>
+            <circle cx="136" cy="215" r="5" fill="#1E1B2E"/>
+            <path d="M116 214 Q124 206, 131 213" stroke="#FF4769" stroke-width="4" stroke-linecap="round" fill="none"/>
+            <text x="130" y="198" text-anchor="middle" font-size="10" font-weight="900" fill="#1E1B2E">全糖波波罐</text>
+          </g>
+
+          <!-- X-Ray Internal Organs Overlay (Hidden unless X-ray active) -->
+          <g class="xray-organs" style="opacity:0; transition: opacity 0.3s ease; pointer-events:none;">
+            <path d="M130 128 L130 175" stroke="#38BDF8" stroke-width="8" stroke-linecap="round"/>
+            <ellipse cx="114" cy="168" rx="14" ry="20" fill="#FF4769" opacity="0.85"/>
+            <ellipse cx="146" cy="168" rx="14" ry="20" fill="#FF4769" opacity="0.85"/>
+            <path d="M115 195 C105 215, 145 225, 148 202 C150 190, 125 186, 115 195 Z" fill="#00C49A" stroke="#FFF" stroke-width="2"/>
+            <text x="130" y="210" text-anchor="middle" font-size="9" font-weight="900" fill="#FFF">胃大厨加班中</text>
+          </g>
+
+          <!-- Ears -->
+          <g id="part-ears" class="cursor-pointer" data-tap="pokePart('ears')">
+            <circle cx="62" cy="96" r="14" fill="#FCA5A5" stroke="#1E1B2E" stroke-width="3.5"/>
+            <circle cx="198" cy="96" r="14" fill="#FCA5A5" stroke="#1E1B2E" stroke-width="3.5"/>
+          </g>
+
+          <!-- Big Derpy Head -->
+          <rect x="64" y="34" width="132" height="126" rx="56" fill="#FFE4C4" stroke="#1E1B2E" stroke-width="4" class="skin-layer"/>
+
+          <!-- 3 Electric Hair Strands -->
+          <g id="part-hair" class="cursor-pointer" data-tap="pokePart('hair')">
+            <path d="M118 35 C112 14, 98 12, 102 4" fill="none" stroke="#1E1B2E" stroke-width="4" stroke-linecap="round"/>
+            <path d="M130 34 C130 10, 136 8, 132 0" fill="none" stroke="#1E1B2E" stroke-width="4" stroke-linecap="round"/>
+            <path d="M142 35 C148 15, 162 14, 158 5" fill="none" stroke="#1E1B2E" stroke-width="4" stroke-linecap="round"/>
+            <text x="130" y="18" text-anchor="middle" font-size="13">⚡</text>
+          </g>
+
+          <!-- Dark-Circle Eyes with Tracking Pupils -->
+          <g id="part-eyes" class="cursor-pointer" data-tap="pokePart('eyes')">
+            <!-- Dark circles -->
+            <ellipse cx="102" cy="84" rx="22" ry="18" fill="#A78BFA" opacity="0.55"/>
+            <ellipse cx="158" cy="84" rx="22" ry="18" fill="#A78BFA" opacity="0.55"/>
+            <!-- Eyeballs -->
+            <circle cx="102" cy="80" r="16" fill="#FFFFFF" stroke="#1E1B2E" stroke-width="3"/>
+            <circle cx="158" cy="80" r="16" fill="#FFFFFF" stroke="#1E1B2E" stroke-width="3"/>
+            <!-- Pupils (moved by JS) -->
+            <circle id="pupil-left" cx="102" cy="80" r="7" fill="#1E1B2E"/>
+            <circle id="pupil-left-glint" cx="100" cy="77" r="2.5" fill="#FFFFFF"/>
+            <circle id="pupil-right" cx="158" cy="80" r="7" fill="#1E1B2E"/>
+            <circle id="pupil-right-glint" cx="156" cy="77" r="2.5" fill="#FFFFFF"/>
+            <!-- Tired eyebrows -->
+            <line x1="86" y1="60" x2="114" y2="65" stroke="#1E1B2E" stroke-width="3.5" stroke-linecap="round"/>
+            <line x1="174" y1="60" x2="146" y2="65" stroke="#1E1B2E" stroke-width="3.5" stroke-linecap="round"/>
+          </g>
+
+          <!-- Wide Open Mouth (CORE ENTRY) -->
+          <g id="part-mouth" class="cursor-pointer" data-tap="enterMouth()">
+            <!-- Pulse Ring Hint -->
+            <circle cx="130" cy="126" r="28" fill="none" stroke="#FF4769" stroke-width="3" style="animation: pulseRing 1.8s infinite;"/>
+            <ellipse cx="130" cy="126" rx="28" ry="22" fill="#881337" stroke="#1E1B2E" stroke-width="3.5"/>
+            <!-- Uvula (Little Tongue) -->
+            <path d="M125 105 Q130 116, 135 105" fill="#FB7185" stroke="#1E1B2E" stroke-width="2"/>
+            <!-- Tongue -->
+            <path d="M108 136 Q130 124, 152 136 C146 146, 114 146, 108 136 Z" fill="#F43F5E"/>
+            <!-- Crooked Wisdom Tooth -->
+            <rect x="145" y="128" width="9" height="10" rx="2" transform="rotate(22 145 128)" fill="#FEF08A" stroke="#1E1B2E" stroke-width="2"/>
+            <!-- Upper Teeth -->
+            <rect x="118" y="105" width="10" height="7" rx="1.5" fill="#FFFFFF" stroke="#1E1B2E" stroke-width="1.5"/>
+            <rect x="132" y="105" width="10" height="7" rx="1.5" fill="#FFFFFF" stroke="#1E1B2E" stroke-width="1.5"/>
+          </g>
+        </svg>
+      </div>
+    </div>
+
+    <!-- Pre-Entry Feeding Bar & Big Enter CTA -->
+    <div class="z-20 space-y-2 pb-1">
+      <div class="neo-card-sm p-2 bg-white">
+        <div class="flex items-center justify-between mb-1.5">
+          <span class="text-[11px] font-black text-[#1E1B2E]">🍽️ 行前投喂Buff（点选投喂进嘴）：</span>
+          <span class="text-[10px] font-black px-1.5 py-0.5 rounded bg-[#FEF3C7] text-[#B45309]" id="active-buff-label">当前装备：普通黑糖珍珠</span>
+        </div>
+        <div class="grid grid-cols-4 gap-1.5">
+          <button data-tap="feedItem('boba', '🧋全糖波波', '糖分护盾+20%')" class="neo-btn bg-[#FEF3C7] py-1.5 px-1 rounded-lg text-center">
+            <div class="text-base leading-none">🧋</div>
+            <div class="text-[10px] font-black mt-1">全糖波波</div>
+          </button>
+          <button data-tap="feedItem('chili', '🌶️变态辣锅', '解锁隐藏辣菊结局')" class="neo-btn bg-[#FFE4E6] py-1.5 px-1 rounded-lg text-center">
+            <div class="text-base leading-none">🌶️</div>
+            <div class="text-[10px] font-black mt-1">变态辣锅</div>
+          </button>
+          <button data-tap="feedItem('coffee', '☕冰美式', '速度飙升+心脏狂跳')" class="neo-btn bg-[#E0E7FF] py-1.5 px-1 rounded-lg text-center">
+            <div class="text-base leading-none">☕</div>
+            <div class="text-[10px] font-black mt-1">冰美式</div>
+          </button>
+          <button data-tap="feedItem('pop', '🍬跳跳糖', '口腔蹦迪爆击Buff')" class="neo-btn bg-[#FCE7F3] py-1.5 px-1 rounded-lg text-center">
+            <div class="text-base leading-none">🍬</div>
+            <div class="text-[10px] font-black mt-1">跳跳糖</div>
+          </button>
+        </div>
+      </div>
+
+      <button data-tap="enterMouth()" class="neo-btn w-full py-3 rounded-2xl bg-[#FF4769] text-white font-black text-base flex items-center justify-center gap-2 tracking-wide">
+        <span>👄 变身纳米胶囊 · 冲进嘴巴大冒险！</span>
+      </button>
+    </div>
+  </main>
+
+  <!-- =========================================================
+       STAGE 2: FIRST-PERSON 3D ORGAN TUNNEL ADVENTURE
+  ========================================================= -->
+  <section id="stage-interior" class="hidden flex-1 flex-col relative overflow-hidden bg-[#190B28]">
+    <!-- Three.js 3D Tunnel Canvas -->
+    <canvas id="three-canvas" class="absolute inset-0 w-full h-full z-0"></canvas>
+
+    <!-- CSS Fallback Tunnel (if WebGL disabled) -->
+    <div id="css-tunnel-fallback" class="hidden absolute inset-0 z-0 overflow-hidden pointer-events-none">
+      <div class="css-tunnel-ring" style="animation-delay: 0s;"></div>
+      <div class="css-tunnel-ring" style="animation-delay: 0.7s;"></div>
+      <div class="css-tunnel-ring" style="animation-delay: 1.4s;"></div>
+    </div>
+
+    <!-- Windshield Acid/Mucus Splatter Overlay -->
+    <div id="splatter-layer" class="hidden absolute inset-0 z-10 pointer-events-none transition-opacity duration-300">
+      <svg viewBox="0 0 400 700" class="w-full h-full opacity-85">
+        <path d="M40,90 Q90,40 140,100 T230,90 Q260,150 200,190 T90,180 Q30,150 40,90 Z" fill="#84CC16" />
+        <circle cx="290" cy="240" r="38" fill="#A3E635" />
+        <circle cx="120" cy="360" r="28" fill="#65A30D" />
+        <path d="M220,420 Q290,390 330,450 T270,530 Q200,500 220,420 Z" fill="#84CC16" />
+      </svg>
+    </div>
+
+    <!-- 雨刮器可见刮水层 -->
+    <div id="wiper-effect" class="hidden absolute inset-0 z-30 pointer-events-none overflow-hidden">
+      <div class="wiper-blade"></div>
+    </div>
+
+    <!-- Submarine Cockpit Top HUD -->
+    <div class="relative z-20 p-3 space-y-2">
+      <div class="flex items-center justify-between gap-2">
+        <div class="neo-card-sm bg-[#1E1B2E]/90 text-white px-2.5 py-1 flex items-center gap-1.5 border-white/30">
+          <span class="text-xs font-black text-[#FFBE0B]" id="chapter-badge">第 1/10 站</span>
+          <span class="text-xs font-black truncate" id="organ-title">口腔蹦迪厅</span>
+        </div>
+        <div class="flex items-center gap-1.5">
+          <button data-tap="wipeWindshield()" id="btn-wiper" class="neo-btn bg-[#38BDF8] text-[#1E1B2E] px-2.5 py-1 rounded-xl text-xs font-black">🧹雨刮器</button>
+          <button data-tap="returnToExterior()" class="neo-btn bg-white text-[#1E1B2E] px-2 py-1 rounded-xl text-xs font-black">↩体外</button>
+        </div>
+      </div>
+
+      <!-- Inventory Bag Strip -->
+      <div class="flex items-center gap-1.5 overflow-x-auto pb-0.5" id="inventory-bar">
+        <span class="text-[10px] font-black text-white/75 shrink-0">🎒战利品:</span>
+        <span class="px-2 py-0.5 rounded-full bg-white/15 text-white text-[10px] font-bold" id="inv-empty">暂无（通关关卡可掉落）</span>
+      </div>
+    </div>
+
+    <!-- Center Interactive Target Zone (For Target Mini-game & Drag Hint) -->
+    <div id="cockpit-viewport" class="relative flex-1 z-20 flex flex-col items-center justify-center px-4">
+      <div class="text-[10px] font-bold text-white/60 bg-black/35 px-2.5 py-0.5 rounded-full mb-2 pointer-events-none">
+        👆 左右拖动可环视3D器官内壁
+      </div>
+      <!-- Dynamic Moving Targets Container -->
+      <div id="target-arena" class="relative w-full h-44 pointer-events-auto"></div>
+    </div>
+
+    <!-- Bottom Story Dialog & Interactive Mini-Game Card -->
+    <div class="relative z-20 p-3 pt-0">
+      <div id="npc-card" class="neo-card p-3 bg-[#FFFDF7]">
+        <!-- NPC Header -->
+        <div class="flex items-start gap-2.5">
+          <div class="w-11 h-11 rounded-2xl bg-[#FFBE0B] border-2 border-[#1E1B2E] flex items-center justify-center text-2xl shrink-0" id="npc-avatar">🦷</div>
+          <div class="flex-1 min-w-0">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-black text-[#6C2BD9]" id="npc-name">智齿老大爷 · 歪脖老赵</span>
+              <span class="text-[10px] font-black px-1.5 py-0.5 rounded bg-[#FFE4E6] text-[#FF4769]" id="mini-type-tag">🎯时机定格</span>
+            </div>
+            <p class="text-xs font-bold text-[#1E1B2E] mt-1 leading-relaxed" id="npc-dialog">
+              “年轻人，凌晨一点半还敢喝全糖波波？前面臼齿兄弟正在狂欢，看准空隙冲过去！”
+            </p>
+          </div>
+        </div>
+
+        <!-- Mini-Game Interactive Area -->
+        <div id="minigame-box" class="mt-2.5 p-2.5 rounded-xl bg-[#F3F4F6] border-2 border-[#1E1B2E]">
+          <div class="flex items-center justify-between text-[11px] font-black mb-1.5">
+            <span id="mg-instruction">看准绿色安全区，点击按钮定格！</span>
+            <span class="text-[#FF4769]" id="mg-progress">0 / 1</span>
+          </div>
+
+          <!-- Mechanic 1: Timing Bar -->
+          <div id="mg-timing" class="hidden space-y-2">
+            <div class="relative h-6 bg-[#1E1B2E] rounded-full overflow-hidden border-2 border-[#1E1B2E]">
+              <div id="timing-zone" class="absolute top-0 bottom-0 bg-[#00C49A]" style="left: 35%; width: 30%;"></div>
+              <div id="timing-cursor" class="absolute top-0 bottom-0 w-2 bg-[#FFBE0B] shadow" style="left: 0%;"></div>
+            </div>
+            <button data-tap="handleTimingTap()" class="neo-btn w-full py-2 rounded-xl bg-[#FFBE0B] font-black text-xs">🎯 就是现在！定格冲刺！</button>
+          </div>
+
+          <!-- Mechanic 2: Target Tap Hint -->
+          <div id="mg-target" class="hidden text-center">
+            <div class="text-xs font-black text-[#6C2BD9] py-1">👆 直接点击上方 3D 隧道里漂浮的细菌/毒素靶子！</div>
+          </div>
+
+          <!-- Mechanic 3: Left/Right Sort -->
+          <div id="mg-sort" class="hidden space-y-2">
+            <div class="p-2 rounded-lg bg-white border-2 border-[#1E1B2E] text-center">
+              <div class="text-xl" id="sort-item-icon">🧋</div>
+              <div class="text-xs font-black mt-0.5" id="sort-item-name">隔夜植脂末毒素</div>
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+              <button data-tap="handleSortChoice('left')" class="neo-btn py-2 rounded-xl bg-[#FF4769] text-white font-black text-xs">⬅️ 丢进排毒垃圾桶</button>
+              <button data-tap="handleSortChoice('right')" class="neo-btn py-2 rounded-xl bg-[#00C49A] text-white font-black text-xs">➡️ 送往能量吸收站</button>
+            </div>
+          </div>
+
+          <!-- Mechanic 4: Rapid Mash -->
+          <div id="mg-mash" class="hidden space-y-2">
+            <div class="w-full h-5 bg-[#1E1B2E] rounded-full overflow-hidden p-0.5">
+              <div id="mash-bar" class="h-full bg-gradient-to-r from-[#FFBE0B] to-[#FF4769] rounded-full transition-all duration-75" style="width: 25%;"></div>
+            </div>
+            <button data-tap="handleMashTap()" class="neo-btn w-full py-2.5 rounded-xl bg-[#FF4769] text-white font-black text-xs">⚡ 狂戳屏幕！顶住压力！</button>
+          </div>
+        </div>
+
+        <!-- Branch Choices (Shown after Mini-Game cleared) -->
+        <div id="choices-box" class="hidden mt-2.5 space-y-1.5"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- =========================================================
+       STAGE 3: ENDING & SHAREABLE DIAGNOSIS REPORT CARD
+  ========================================================= -->
+  <section id="stage-ending" class="hidden flex-1 flex-col justify-between p-3 overflow-y-auto bg-[#FFFDF7]">
+    <div class="space-y-2">
+      <div class="flex items-center justify-between">
+        <span class="px-2.5 py-1 rounded-full bg-[#1E1B2E] text-[#FFBE0B] text-xs font-black" id="end-rarity">SSR 级奇葩结局</span>
+        <span class="text-xs font-black text-[#6C2BD9]" id="end-code">编号 #01</span>
+      </div>
+
+      <!-- Visual Share Card Preview -->
+      <div class="neo-card p-3 bg-gradient-to-br from-[#FFFBEB] via-white to-[#F3E8FF] relative overflow-hidden">
+        <div class="text-[10px] font-black text-[#FF4769] tracking-widest">XIAOHONGSHU · 脆皮人体漂流诊断书</div>
+        <h2 class="text-lg font-black text-[#1E1B2E] mt-0.5" id="end-title">【人间喷嚏加农炮】</h2>
+        <div class="my-2 p-2 rounded-xl bg-white/90 border-2 border-[#1E1B2E] flex items-center gap-2.5">
+          <div class="text-3xl shrink-0" id="end-icon">🤧</div>
+          <div class="text-[11px] font-bold leading-relaxed text-[#1E1B2E]" id="end-desc">
+            你调皮钻进了左边的气管风洞，被纤毛保洁阿姨当成可疑异物，伴随一声震耳欲聋的“阿嚏”，以160km/h时速从鼻孔弹射出局！
+          </div>
+        </div>
+        <div class="grid grid-cols-3 gap-1.5 text-center">
+          <div class="p-1.5 rounded-lg bg-[#FEF3C7] border border-[#1E1B2E]">
+            <div class="text-[10px] font-bold text-gray-600">闯关站数</div>
+            <div class="text-xs font-black" id="end-stat-ch">第 2 站</div>
+          </div>
+          <div class="p-1.5 rounded-lg bg-[#E0E7FF] border border-[#1E1B2E]">
+            <div class="text-[10px] font-bold text-gray-600">剩余护盾</div>
+            <div class="text-xs font-black" id="end-stat-shield">100%</div>
+          </div>
+          <div class="p-1.5 rounded-lg bg-[#D1FAE5] border border-[#1E1B2E]">
+            <div class="text-[10px] font-bold text-gray-600">收集战利品</div>
+            <div class="text-xs font-black" id="end-stat-items">1 件</div>
+          </div>
+        </div>
+        <div class="mt-2 pt-1.5 border-t-2 border-dashed border-[#1E1B2E]/30 flex items-center justify-between text-[10px] font-black text-[#6C2BD9]">
+          <span>📸 截图发评论区晒你的奇葩出口！</span>
+          <span>#Demo #TECHIRL</span>
+        </div>
+      </div>
+
+      <!-- Xiaohongshu Real-Time Rank Banner -->
+      <div data-tap="openLeaderboardModal()" class="neo-card-sm p-2.5 bg-[#1E1B2E] text-white flex items-center justify-between gap-2 cursor-pointer">
+        <div class="flex items-center gap-2 min-w-0">
+          <span id="end-user-avatar" class="lb-avatar shrink-0" style="border-color:#FFBE0B">薯</span>
+          <div class="truncate">
+            <div class="text-[11px] font-black text-[#FFBE0B] truncate" id="end-rank-title">@小红书玩家 · 成绩同步中</div>
+            <div class="text-[10px] text-white/85 truncate" id="end-rank-sub">耐造指数计算中 · 正在读取小红书榜单</div>
+          </div>
+        </div>
+        <span class="px-2 py-1 rounded-lg bg-[#FF4769] text-white text-[10px] font-black shrink-0">看总榜 ➡️</span>
+      </div>
+
+      <!-- Next-Run Spoiler Hint for Retention -->
+      <div class="neo-card-sm p-2 bg-[#FEF3C7]">
+        <div class="text-[10px] font-black text-[#B45309]">🕵️ 下周目隐藏线索剧透：</div>
+        <p class="text-[11px] font-bold text-[#1E1B2E] mt-0.5 leading-snug" id="end-spoiler">
+          听说行前投喂【🌶️变态辣锅】并一路坚持到第10站括约肌终局，能触发传说中的 UR 级【喷射战士】结局！
+        </p>
+      </div>
+
+      <!-- Canvas Poster Output Container -->
+      <div id="poster-preview-wrap" class="hidden neo-card p-2 bg-white text-center">
+        <div class="text-[11px] font-black text-[#00C49A] mb-1">✅ 高清分享海报已生成</div>
+        <img id="poster-img" class="w-full rounded-xl border-2 border-[#1E1B2E]" alt="分享海报" />
+        <div class="grid grid-cols-2 gap-1.5 mt-1.5">
+          <button data-tap="savePosterToAlbum()" class="neo-btn py-2 rounded-lg bg-[#1E1B2E] text-white font-black text-[11px]">⬇️ 存到相册</button>
+          <button data-tap="sharePosterNote()" class="neo-btn py-2 rounded-lg bg-[#FF4769] text-white font-black text-[11px]">📤 发笔记</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="grid grid-cols-2 gap-2 pt-2">
+      <button data-tap="generateSharePoster()" class="neo-btn py-2.5 rounded-xl bg-[#FFBE0B] font-black text-xs">🖼️ 生成高清海报图</button>
+      <button data-tap="restartGame()" class="neo-btn py-2.5 rounded-xl bg-[#FF4769] text-white font-black text-xs">🔄 再玩一局刷图鉴</button>
+    </div>
+  </section>
+
+  <!-- =========================================================
+       MODAL 1: FOLLOW-GATE CONVERSION HOOK (第4关高潮钩子)
+  ========================================================= -->
+  <div id="modal-follow" class="hidden absolute inset-0 z-50 bg-black/75 flex items-center justify-center p-4">
+    <div class="neo-card w-full max-w-sm p-4 bg-[#FFFDF7] relative animate-bounce" style="animation-iteration-count: 1;">
+      <div class="inline-block px-2.5 py-0.5 rounded-full bg-[#FF4769] text-white text-[10px] font-black mb-1.5">
+        🚨 身体集团 · 护盾补给站
+      </div>
+      <h3 class="text-lg font-black text-[#1E1B2E] leading-snug">
+        幽门收费站到啦！前方是【凌晨肝胆 &amp; 恋爱脑密道】
+      </h3>
+      <p class="text-xs font-bold text-gray-700 mt-1.5 leading-relaxed">
+        胃酸浓度飙到 999%。关注作者可领 <span class="text-[#6C2BD9] font-black">【200% 黄金防酸护盾】</span>和一张【👑 金卡贴纸】，护盾更厚，后面 6 站更稳。不关注也能走普通通道继续闯关。
+      </p>
+
+      <div class="my-3 p-2.5 rounded-xl bg-[#FEF3C7] border-2 border-[#1E1B2E] flex items-center gap-2.5">
+        <div class="text-3xl">🛡️</div>
+        <div class="text-xs font-black">
+          <div>补给内容：黄金护盾升到 200%</div>
+          <div class="text-[11px] text-[#B45309] mt-0.5">额外掉落：👑 金卡贴纸 · 后面 6 站更抗揍</div>
+        </div>
+      </div>
+
+      <button data-tap="claimFollowReward()" class="neo-btn w-full py-3 rounded-xl bg-[#FF4769] text-white font-black text-sm">
+        ➕ 关注作者 · 领黄金护盾
+      </button>
+      <button data-tap="skipFollowReward()" class="w-full mt-2 py-1.5 text-[11px] font-bold text-gray-500 underline">
+        不领护盾，走普通通道继续 &gt;
+      </button>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       MODAL 2: 10-STATION BODY METRO MAP
+  ========================================================= -->
+  <div id="modal-map" class="hidden absolute inset-0 z-50 bg-black/75 flex items-center justify-center p-4">
+    <div class="neo-card w-full max-w-sm max-h-[82dvh] flex flex-col bg-[#FFFDF7] overflow-hidden">
+      <div class="p-3 bg-[#38BDF8] border-b-2 border-[#1E1B2E] flex items-center justify-between">
+        <span class="text-sm font-black">🗺️ 脆皮人体 10 站地铁全景图（点击可直达测试）</span>
+        <button data-tap="closeModal('modal-map')" class="neo-card-sm px-2 py-0.5 text-xs font-black bg-white">✕</button>
+      </div>
+      <div id="map-list" class="p-3 space-y-2 overflow-y-auto flex-1"></div>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       MODAL 3: 8 ENDINGS COLLECTION GALLERY
+  ========================================================= -->
+  <div id="modal-collection" class="hidden absolute inset-0 z-50 bg-black/75 flex items-center justify-center p-4">
+    <div class="neo-card w-full max-w-sm max-h-[82dvh] flex flex-col bg-[#FFFDF7] overflow-hidden">
+      <div class="p-3 bg-[#00C49A] text-white border-b-2 border-[#1E1B2E] flex items-center justify-between">
+        <span class="text-sm font-black">🏆 奇葩身体出口图鉴馆</span>
+        <button data-tap="closeModal('modal-collection')" class="neo-card-sm px-2 py-0.5 text-xs font-black bg-white text-[#1E1B2E]">✕</button>
+      </div>
+      <div id="collection-list" class="p-3 grid grid-cols-2 gap-2 overflow-y-auto flex-1"></div>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       MODAL 4: XIAOHONGSHU USER LEADERBOARD (脆皮耐造排行榜)
+  ========================================================= -->
+  <div id="modal-leaderboard" class="hidden absolute inset-0 z-50 bg-black/75 flex items-center justify-center p-4">
+    <div class="neo-card w-full max-w-sm max-h-[84dvh] flex flex-col bg-[#FFFDF7] overflow-hidden">
+      <!-- Header -->
+      <div class="p-3 bg-[#FF4769] text-white border-b-2 border-[#1E1B2E] flex items-center justify-between">
+        <div>
+          <div class="text-sm font-black">📊 小红书脆皮打工人·耐造总榜</div>
+          <div class="text-[10px] font-bold text-white/90">同步小红书账号上榜 · 晒出你的奇葩出口</div>
+        </div>
+        <button data-tap="closeModal('modal-leaderboard')" class="neo-card-sm px-2 py-0.5 text-xs font-black bg-white text-[#1E1B2E]">✕</button>
+      </div>
+
+      <!-- Current XHS User Bar（账号名由小红书容器直接授权，不提供手输框） -->
+      <div class="p-2.5 bg-[#FEF3C7] border-b-2 border-[#1E1B2E]">
+        <div class="flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2 min-w-0">
+            <span id="lb-my-avatar" class="lb-avatar shrink-0">薯</span>
+            <div class="truncate">
+              <div class="text-xs font-black text-[#1E1B2E] truncate" id="lb-my-name">@正在读取账号…</div>
+              <div class="text-[10px] font-bold text-[#B45309] truncate" id="lb-my-best">最高耐造分：暂无记录</div>
+            </div>
+          </div>
+          <button data-tap="refreshLeaderboard(true)" class="neo-btn bg-white px-2 py-1 rounded-lg text-[10px] font-black shrink-0">
+            🔄 刷新
+          </button>
+        </div>
+        <div id="lb-status" class="text-[10px] font-bold text-[#6C2BD9] mt-1.5 leading-snug">正在读取小红书账号与榜单…</div>
+      </div>
+
+      <!-- 榜单周期切换 -->
+      <div class="flex items-center px-2.5 py-1.5 bg-white border-b-2 border-[#1E1B2E]">
+        <button id="lb-tab-all" data-tap="FragileRank.setPeriod('all')" class="rank-tab is-active">总榜</button>
+        <button id="lb-tab-day" data-tap="FragileRank.setPeriod('day')" class="rank-tab">今日榜</button>
+      </div>
+
+      <!-- Leaderboard List -->
+      <div id="leaderboard-list" class="p-3 space-y-2 overflow-y-auto flex-1"></div>
+
+      <!-- Footer Privacy & Event Tag -->
+      <div class="p-2.5 bg-white border-t-2 border-[#1E1B2E] flex items-center justify-between text-[10px] font-bold text-gray-600">
+        <button id="lb-mask-btn" data-tap="FragileRank.toggleMask()" class="neo-btn bg-white px-2 py-1 rounded-lg text-[10px] font-black text-[#1E1B2E]">
+          我的昵称打码：关
+        </button>
+        <span class="text-[#6C2BD9] font-black">#Demo #TECHIRL</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- 全局轻提示 -->
+  <div id="toast" class="toast"></div>
+
+  <!-- =========================================================
+       MODAL 5: 59 秒实录面板
+  ========================================================= -->
+  <div id="modal-record" class="hidden absolute inset-0 z-50 bg-black/75 flex items-center justify-center p-4">
+    <div class="neo-card w-full max-w-sm p-4 bg-[#FFFDF7]">
+      <div class="flex items-center justify-between">
+        <div class="text-sm font-black">🎬 59 秒实录</div>
+        <button data-tap="closeModal('modal-record')" class="neo-card-sm px-2 py-0.5 text-xs font-black bg-white">✕</button>
+      </div>
+      <p class="text-xs font-bold text-gray-700 mt-2 leading-relaxed">
+        自动合成 720×1280 竖屏视频，带实时音效和应景配乐。录完直接打开发布页，带上话题就能发。
+      </p>
+      <div class="mt-2 p-2 rounded-xl bg-[#FEF3C7] border-2 border-[#1E1B2E] text-[11px] font-bold leading-relaxed">
+        📌 建议录制：钻进嘴巴 → 连闯 2~3 站 → 结算晒榜，59 秒刚好是一条完整爽点。
+      </div>
+      <button data-tap="startRecording()" class="neo-btn w-full py-3 mt-3 rounded-xl bg-[#FF4769] text-white font-black text-sm">⏺ 开始录制 59 秒</button>
+      <div class="text-[10px] font-bold text-gray-500 mt-2 text-center" id="rec-hint">录制会自动合成当前游戏画面和配乐，不采集摄像头</div>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       MODAL 6: 录屏结果
+  ========================================================= -->
+  <div id="modal-video" class="hidden absolute inset-0 z-50 bg-black/80 flex items-center justify-center p-4">
+    <div class="neo-card w-full max-w-sm p-3 bg-[#FFFDF7]">
+      <div class="flex items-center justify-between">
+        <div class="text-sm font-black">✅ 实录已生成</div>
+        <button data-tap="closeVideoModal()" class="neo-card-sm px-2 py-0.5 text-xs font-black bg-white">✕</button>
+      </div>
+      <video id="rec-video" class="w-full mt-2 rounded-xl border-2 border-[#1E1B2E] bg-black" playsinline webkit-playsinline controls></video>
+      <div class="text-[10px] font-bold text-gray-600 mt-1.5 text-center" id="rec-meta"></div>
+      <div class="grid grid-cols-2 gap-2 mt-2">
+        <button data-tap="saveRecordingToAlbum()" class="neo-btn py-2.5 rounded-xl bg-[#00C49A] text-white font-black text-xs">⬇️ 存相册</button>
+        <button data-tap="shareRecordingNote()" class="neo-btn py-2.5 rounded-xl bg-[#FF4769] text-white font-black text-xs">📤 发笔记</button>
+      </div>
+      <button data-tap="closeVideoModal()" class="w-full mt-2 py-1.5 text-[11px] font-bold text-gray-500 underline">先不发，继续玩</button>
+    </div>
+  </div>
+</div>
+
+  <!-- 小游戏通关 100 确认层：挡住手快误触路线 -->
+  <div id="mg-clear" class="hidden fixed inset-0 z-[60] flex items-center justify-center bg-[#1E1B2E]/85 backdrop-blur-sm">
+    <div class="text-center px-6">
+      <div id="mg-clear-num" class="mg-pop text-[104px] leading-none font-black text-[#FFBE0B] drop-shadow-[0_6px_0_#FF4769]">100</div>
+      <div id="mg-clear-sub" class="mt-3 text-white text-sm font-black">挑战成功</div>
+      <div class="mt-4 text-white/70 text-[11px] font-bold">点击任意处继续</div>
+    </div>
+  </div>
+
+  <!-- 离线依赖与业务模块 -->
+  <script src="./assets/three.min.js"></script>
+  <script src="./assets/config.js"></script>
+  <script src="./assets/xhs-bridge.js"></script>
+  <script src="./assets/recorder.js"></script>
+  <script src="./assets/leaderboard.js"></script>
+  <script src="./assets/app.js"></script>
+  <script src="assets/xhs-follow-kit.js"></script>
+</body>
+</html>

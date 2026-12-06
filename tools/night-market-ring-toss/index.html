@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <title>夜市套圈摊 3D</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+  <div id="app">
+    <canvas id="stage"></canvas>
+    <div id="float-layer"></div>
+    <div class="aim-hint show" id="aim-hint">按住画面下拉蓄力，松手高抛套圈</div>
+
+    <div id="top-hud">
+      <div class="hud-row">
+        <div class="hud-stats">
+          <div class="stat-pill">
+            <span class="stat-label">过关目标</span>
+            <span class="stat-val" id="hud-goal">0/4 件</span>
+          </div>
+          <div class="stat-pill">
+            <span class="stat-label">剩余彩圈</span>
+            <span class="stat-val" id="hud-rings">15/15</span>
+          </div>
+        </div>
+        <div class="hud-actions">
+          <button class="hud-btn" id="btn-mute" type="button">声音</button>
+          <button class="hud-btn" id="btn-record" type="button">录屏</button>
+        </div>
+      </div>
+      <div class="hud-subbar">
+        <button class="stall-badge" id="hud-level" type="button">第 1 关 · 庙会甜品摊</button>
+        <div class="subbar-right">
+          <div class="combo-badge" id="hud-combo">2 连中</div>
+          <button class="prize-bag-btn" id="btn-prizes" type="button">战利品 0</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="toss-dock">
+      <div class="dock-row">
+        <button class="dock-btn mode-btn" id="btn-mode" type="button">高抛模式</button>
+        <div class="rot-group">
+          <button class="dock-btn" id="btn-rot-left" type="button">左绕</button>
+          <button class="dock-btn" id="btn-rot-center" type="button">正中</button>
+          <button class="dock-btn" id="btn-rot-right" type="button">右绕</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="toast" id="toast"></div>
+
+    <div class="modal-mask" id="modal-stall">
+      <div class="modal-card">
+        <h2 class="modal-title">选择夜市关卡</h2>
+        <p class="modal-sub">通关当前摊位即可解锁下一关，逐关挑战套大鹅与豪礼</p>
+        <div id="stall-list"></div>
+        <div class="brand-card">摸鱼解压实验室 · 点击查看全部解压合集</div>
+        <button class="btn-ghost" id="btn-close-stall" type="button">返回当前摊位</button>
+      </div>
+    </div>
+
+    <div class="modal-mask" id="modal-prizes">
+      <div class="modal-card">
+        <h2 class="modal-title">我的战利品柜</h2>
+        <p class="modal-sub" id="prizes-summary">本局套中 0 件 · 图鉴已收集 0/20 种</p>
+        <div class="prize-tabs">
+          <button class="prize-tab active" id="tab-bag" type="button">本局战利品</button>
+          <button class="prize-tab" id="tab-dex" type="button">全部图鉴 (20)</button>
+        </div>
+        <div id="prizes-body" class="prizes-body"></div>
+        <div class="brand-card">摸鱼解压实验室 · 点击查看全部解压合集</div>
+        <button class="btn-ghost" id="btn-close-prizes" type="button">返回继续套圈</button>
+      </div>
+    </div>
+
+    <div class="modal-mask" id="modal-result">
+      <div class="modal-card">
+        <h2 class="modal-title" id="res-title">本局结算</h2>
+        <p class="modal-sub" id="res-sub">第1关 · 庙会甜品摊</p>
+        <div class="result-score" id="res-score">0 分</div>
+        <div class="result-grid">
+          <div class="result-cell">
+            <span>套中奖品</span>
+            <strong id="res-catches">0 件</strong>
+          </div>
+          <div class="result-cell">
+            <span>命中率</span>
+            <strong id="res-rate">0%</strong>
+          </div>
+          <div class="result-cell">
+            <span>最高连中</span>
+            <strong id="res-combo">0 连</strong>
+          </div>
+        </div>
+        <button class="btn-primary" id="btn-next-level" type="button" style="width:100%;margin-bottom:8px;display:none;">进入下一关</button>
+        <div class="btn-row">
+          <button class="btn-secondary" id="btn-save-card" type="button">保存战绩卡</button>
+          <button class="btn-primary" id="btn-post-card" type="button">晒战绩笔记</button>
+        </div>
+        <button class="btn-ghost" id="btn-res-prizes" type="button">查看本局战利品</button>
+        <button class="btn-ghost" id="btn-restart" type="button">再来 15 个圈</button>
+        <div class="brand-card">摸鱼解压实验室 · 原创解压小工具</div>
+      </div>
+    </div>
+  </div>
+
+  <script src="assets/three.min.js"></script>
+  <script src="assets/xhs-bridge.js"></script>
+  <script src="assets/config.js"></script>
+  <script src="assets/data.js"></script>
+  <script src="assets/engine.js"></script>
+  <script src="assets/voices.js"></script>
+  <script src="assets/audio.js"></script>
+  <script src="assets/renderer3d.js"></script>
+  <script src="assets/card.js"></script>
+  <script src="assets/follow-nudge.js"></script>
+  <script src="assets/recorder.js"></script>
+  <script src="assets/game.js"></script>
+</body>
+</html>

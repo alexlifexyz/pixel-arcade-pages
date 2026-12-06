@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>发条培养皿：纳米进化论</title>
+  <link rel="stylesheet" href="./styles.css" />
+  <script src="./vendor/three.min.js"></script>
+  <script src="./bgm-data.js"></script>
+</head>
+<body>
+
+  <canvas id="game-canvas"></canvas>
+  <div class="microscope-vignette"></div>
+
+  <!-- 顶部极简防遮挡微缩胶囊栏（自动避让手机刘海屏与小红书右上角原生胶囊按钮） -->
+  <div id="top-hud-container" class="top-hud-wrap">
+    <div id="top-main-pill" class="hud-pill top-main-bar">
+      <button id="btn-chassis-switch" class="pill-btn cyan-btn chassis-btn" title="切换底盘">
+        <span class="chassis-icon">⚙️</span><span id="ui-chassis-name">万向履带虫</span>
+      </button>
+
+      <!-- 双能量条 -->
+      <div class="bars-box">
+        <div class="bar-row">
+          <span class="bar-label rose-text">HP</span>
+          <div class="bar-track"><div id="ui-hp-bar" class="bar-fill hp-fill" style="width: 100%"></div></div>
+        </div>
+        <div class="bar-row">
+          <span class="bar-label cyan-text">ATP</span>
+          <div class="bar-track"><div id="ui-atp-bar" class="bar-fill atp-fill" style="width: 100%"></div></div>
+        </div>
+      </div>
+
+      <!-- 霸主分、拍立得与抽屉开关 -->
+      <div class="top-actions">
+        <button id="btn-rank-modal" class="pill-btn amber-btn score-btn">
+          <span class="score-icon">🏆</span><span id="ui-live-score" class="mono">0</span>
+        </button>
+        <button id="btn-gene-modal" class="pill-btn cyan-btn icon-btn" title="拍立得与发笔记">📸</button>
+        <button id="btn-toggle-drawer" class="circle-btn">▾</button>
+      </div>
+    </div>
+
+    <!-- 棘皮巨兽融合状态横幅 -->
+    <div id="echinoderm-banner" class="hidden hud-pill echino-bar">
+      <span class="echino-title">🌟 机械棘皮巨兽 (1.8x分)</span>
+      <div class="echino-right">
+        <span id="ui-echino-timer" class="mono">45.0s</span>
+        <button id="btn-echino-barrage" class="pill-btn solid-amber-btn">🔱 齐射[V]</button>
+      </div>
+    </div>
+
+    <!-- 可折叠次级抽屉 -->
+    <div id="top-drawer" class="hidden hud-pill drawer-panel">
+      <div class="drawer-stats">
+        <span class="stat-chip">世代 <strong id="ui-gen">1</strong></span>
+        <span class="stat-chip">吞噬 <strong id="ui-kills" class="rose-text">0</strong></span>
+        <span class="stat-chip">拆解 <strong id="ui-dismembers" class="amber-text">0</strong></span>
+        <span class="stat-chip">内共生 <strong id="ui-endo-count" class="purple-text">0</strong></span>
+      </div>
+      <div class="drawer-btns">
+        <button id="btn-steer-mode" class="mini-btn cyan-btn">👆 滑动</button>
+        <button id="btn-sound" class="mini-btn dark-btn">🔊 音效</button>
+        <button id="btn-observer" class="mini-btn dark-btn">👁️ 挂机</button>
+      </div>
+      <div id="ui-synergy-badges" class="synergy-row"></div>
+      <div id="observer-toolbar" class="hidden observer-row">
+        <span class="emerald-text mono">● 自动追踪战况</span>
+        <div class="drawer-btns">
+          <button id="btn-god-feed" class="mini-btn emerald-btn">💧 投喂</button>
+          <button id="btn-god-uv" class="mini-btn purple-btn">☢️ 突变</button>
+          <button id="btn-god-next" class="mini-btn cyan-btn">⏭️ 换目标</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="ui-toast" class="toast-pill">按住滑动 · 双击反转 · 拆零件变强</div>
+  </div>
+
+  <!-- 半透明录屏按钮：录制中点一下即停止并直接打开发布笔记 -->
+  <button id="btn-record" class="rec-fab" aria-label="录屏">
+    <span class="rec-dot"></span><span id="ui-record-label">录屏</span>
+  </button>
+
+  <!-- 底部紧凑战术栏（自动适配 iPhone 底部 Home 指示条安全区） -->
+  <div class="bottom-hud-wrap">
+    <div class="floating-alerts">
+      <button id="btn-pickup" class="hidden float-btn pickup-btn">🔩 吸附野生零件 [E]</button>
+      <button id="btn-echino-fuse" class="hidden float-btn fuse-btn">🌟 棘皮超融合变身 [G]</button>
+    </div>
+
+    <div class="hud-pill bottom-dock">
+      <button id="btn-reverse-drift" class="dock-btn cyan-dock">
+        <span class="dock-icon">🔄</span>
+        <span class="dock-title">反转漂移</span>
+        <span class="dock-sub">双击屏幕</span>
+      </button>
+      <button id="btn-sonar" class="dock-btn pink-dock">
+        <span class="dock-icon">📡</span>
+        <span class="dock-title">声呐求偶</span>
+        <span id="ui-sonar-mode" class="dock-sub">粉波求偶</span>
+      </button>
+      <button id="btn-dock-betray" class="dock-btn blue-dock">
+        <span class="dock-icon">🤝</span>
+        <span id="ui-dock-title" class="dock-title">联体结盟</span>
+        <span id="ui-dock-sub" class="dock-sub">咬合对接</span>
+      </button>
+      <button id="btn-mitosis" class="dock-btn emerald-dock">
+        <span class="dock-icon">🦠</span>
+        <span class="dock-title">分裂僚机</span>
+        <span class="dock-sub">50 ATP</span>
+      </button>
+      <button id="btn-workshop" class="dock-btn primary-dock">
+        <span class="dock-icon">🛠️</span>
+        <span class="dock-title">改装台</span>
+        <span class="dock-sub">焊零件</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- 🏆 小红书云端 & 皿内实时双轨排行榜弹窗 -->
+  <div id="rank-modal" class="hidden modal-backdrop">
+    <div class="hud-modal modal-card">
+      <div class="modal-header">
+        <div>
+          <h2 class="modal-title amber-text">🏆 纳米霸主真实排行榜</h2>
+          <p id="ui-cloud-status" class="modal-sub emerald-text">● 真实成绩：云端榜需授权，本机榜始终可用</p>
+        </div>
+        <button id="btn-close-rank" class="close-btn">✕</button>
+      </div>
+
+      <div class="tab-row">
+        <button id="tab-live-rank" class="tab-btn active-tab">🔬 皿内实时活体榜</button>
+        <button id="tab-cloud-rank" class="tab-btn">☁️ 小红书全网真实榜</button>
+      </div>
+
+      <div id="rank-list-container" class="scroll-list"></div>
+
+      <div class="modal-footer">
+        <span id="ui-my-cloud-rank" class="mono amber-text footer-note">我的排名: 待上榜</span>
+        <div class="footer-btns">
+          <button id="btn-submit-cloud" class="action-btn emerald-btn">☁️ 上报战绩</button>
+          <button id="btn-post-xhs-note" class="action-btn rose-btn">📕 发小红书笔记</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 💞 求偶共振对频小游戏 -->
+  <div id="courtship-modal" class="hidden modal-backdrop">
+    <div class="hud-modal modal-card small-card text-center">
+      <h2 class="modal-title pink-text">💞 发条求偶共振对频</h2>
+      <p class="modal-sub">金色相位点重合时点击啮合！</p>
+      <canvas id="courtship-canvas" width="170" height="170" class="courtship-pad"></canvas>
+      <div class="mono pink-text">共振进度: <span id="courtship-hits">0</span> / 3</div>
+      <div class="tab-row">
+        <button id="btn-courtship-tap" class="action-btn pink-solid-btn flex-1">⚡ 啮合锁频</button>
+        <button id="btn-courtship-cancel" class="close-btn">放弃</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 🛠️ 器官改装台 -->
+  <div id="workshop-modal" class="hidden modal-backdrop">
+    <div class="hud-modal modal-card">
+      <div class="modal-header">
+        <h2 class="modal-title cyan-text">🛠️ 纳米法兰插槽热插拔工作台</h2>
+        <button id="btn-close-workshop" class="close-btn">✕ 关闭</button>
+      </div>
+      <div class="ws-slots-box">
+        <div class="ws-meta mono">
+          <span>选中槽位: <strong id="ws-selected-slot" class="amber-text">#0</strong></span>
+          <span>总质量: <strong id="ws-total-mass">12.0</strong></span>
+        </div>
+        <div id="ws-slots-grid" class="slots-grid"></div>
+      </div>
+      <div id="ws-organs-list" class="organs-grid scroll-list"></div>
+    </div>
+  </div>
+
+  <!-- 📸 基因码拍立得卡片弹窗 -->
+  <div id="gene-modal" class="hidden modal-backdrop">
+    <div class="hud-modal modal-card">
+      <div class="modal-header">
+        <h2 class="modal-title amber-text">📸 实验室拍立得 & 基因码斗蛊</h2>
+        <button id="btn-close-gene" class="close-btn">✕ 关闭</button>
+      </div>
+      <div class="polaroid-preview">
+        <canvas id="polaroid-canvas" width="320" height="380"></canvas>
+      </div>
+      <div class="tab-row">
+        <button id="btn-download-polaroid" class="action-btn solid-amber-btn flex-1">💾 保存到手机相册</button>
+        <button id="btn-copy-gene" class="action-btn cyan-btn">📋 长按复制</button>
+      </div>
+      <div class="gene-own-box">
+        <span class="modal-sub">我的基因码（长按可选中复制）</span>
+        <div id="ui-gene-code" class="gene-code mono">CP-000000000</div>
+      </div>
+      <div class="gene-import-box">
+        <label class="modal-sub">🧪 粘贴网友 `CP-` 基因码召唤霸主入皿对决：</label>
+        <div class="tab-row">
+          <input id="input-gene-code" type="text" placeholder="CP-0411721181" class="gene-input mono" />
+          <button id="btn-spawn-gene" class="action-btn rose-solid-btn">⚡ 投放</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="./xhs-bridge.js"></script>
+  <script src="./game.js"></script>
+  <script src="assets/xhs-follow-kit.js"></script>
+</body>
+</html>

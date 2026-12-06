@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <title>奶油星光娃娃机</title>
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+  <div id="app">
+    <canvas id="stage"></canvas>
+
+    <div id="top-hud">
+      <div class="hud-row">
+        <div class="hud-stats">
+          <div class="stat-pill">
+            <span class="stat-label">已抓盲盒</span>
+            <span class="stat-val" id="hud-caught">0 只</span>
+          </div>
+          <div class="stat-pill">
+            <span class="stat-label">剩余次数</span>
+            <span class="stat-val" id="hud-plays">12 次</span>
+          </div>
+        </div>
+        <div class="hud-actions">
+          <button class="hud-btn" id="btn-mute" type="button">音乐</button>
+          <button class="hud-btn" id="btn-record" type="button">录屏</button>
+        </div>
+      </div>
+      <div class="power-bar-wrap">
+        <div class="power-pill" id="hud-power">强力爪充能 0/3</div>
+        <div class="power-right">
+          <button class="view-btn" id="btn-theme" type="button">配色</button>
+          <button class="view-btn" id="btn-view" type="button">切侧面视角</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="orbit-tip" id="orbit-tip">拖动 360 度环视 · 双指或滚轮缩放全貌</div>
+    <button class="rear-ad-cta" id="rear-ad-cta" type="button">点背面灯箱或点此关注 · 解锁甜品烘焙季盲盒</button>
+    <div class="toast" id="toast"></div>
+
+    <div id="bottom-dock">
+      <div class="control-deck">
+        <div class="joy-zone" id="joy-zone">
+          <div class="joy-knob" id="joy-knob"></div>
+        </div>
+        <button class="drop-btn" id="btn-drop" type="button">下爪</button>
+      </div>
+      <div class="tool-strip">
+        <button class="strip-btn" id="btn-book" type="button">收藏柜</button>
+        <button class="strip-btn" id="btn-series" type="button">换娃娃</button>
+        <button class="strip-btn" id="btn-refill" type="button">补次数</button>
+        <button class="strip-btn" id="btn-card" type="button">战绩卡</button>
+        <button class="strip-btn" id="btn-reset" type="button">重置</button>
+      </div>
+    </div>
+
+    <!-- 1. 盲盒收藏柜（含 3 套系列标签 + 真实 3D 头像 + 点击 360 度赏玩） -->
+    <div class="modal-mask" id="modal-book">
+      <div class="modal-card">
+        <h2 class="modal-title">盲盒收藏柜</h2>
+        <p class="modal-sub" id="book-sub">点击任意盲盒可开启 360 度 3D 检视台</p>
+        <div class="series-tabs" id="book-tabs"></div>
+        <div class="doll-grid" id="book-grid"></div>
+        <div class="brand-card">摸鱼解压实验室 · 点此关注解锁更多 3D 小工具</div>
+        <button class="btn-ghost" id="btn-close-book" type="button">继续抓娃娃</button>
+      </div>
+    </div>
+
+    <!-- 2. 更换机台盲盒系列（关注解锁甜品季 + 投喂星光礼物解锁深海季） -->
+    <div class="modal-mask" id="modal-series">
+      <div class="modal-card">
+        <h2 class="modal-title">更换机台娃娃池</h2>
+        <p class="modal-sub">切换不同主题盲盒系列，随时换新机台</p>
+        <div class="series-list" id="series-list"></div>
+        <div class="gift-banner">
+          <div class="gift-banner-txt">投喂一颗免费星光礼物：送 +6 次抓爪机会并直接充能黄金强力爪</div>
+          <button class="btn-gift" id="btn-send-gift" type="button">送星光礼物</button>
+        </div>
+        <button class="btn-ghost" id="btn-close-series" type="button">返回机台</button>
+      </div>
+    </div>
+
+    <!-- 3. 360 度 3D 盲盒检视台 -->
+    <div class="modal-mask" id="modal-inspect">
+      <div class="modal-card inspect-card">
+        <div class="inspect-head">
+          <span class="inspect-badge" id="inspect-rarity">隐藏款</span>
+          <span class="inspect-count" id="inspect-count">未收集 · 3D 预览</span>
+        </div>
+        <h2 class="modal-title" id="inspect-name">星光皇冠熊</h2>
+        <div class="inspect-stage">
+          <canvas id="inspect-canvas" width="320" height="320"></canvas>
+          <div class="inspect-hint">拖动 360 度旋转 · 滚轮或双指缩放细节</div>
+        </div>
+        <p class="inspect-desc" id="inspect-desc">蓬松毛绒盲盒公仔。</p>
+        <div class="btn-row">
+          <button class="btn-secondary" id="btn-inspect-prev" type="button">上一只</button>
+          <button class="btn-secondary" id="btn-inspect-next" type="button">下一只</button>
+          <button class="btn-primary" id="btn-close-inspect" type="button">返回</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 4. 抓中盲盒弹窗（带真实 3D 娃娃头像 + 360 度赏玩 + 晒战绩笔记） -->
+    <div class="modal-mask" id="modal-win">
+      <div class="modal-card">
+        <h2 class="modal-title">抓到新盲盒啦</h2>
+        <p class="modal-sub" id="win-meta">经典款</p>
+        <div class="win-avatar-wrap">
+          <img class="win-avatar" id="win-avatar" alt="盲盒头像">
+        </div>
+        <div class="win-doll-name" id="win-name">奶油布丁熊</div>
+        <div class="btn-row">
+          <button class="btn-secondary" id="btn-win-inspect" type="button">360 度赏玩</button>
+          <button class="btn-secondary" id="btn-win-share" type="button">晒战绩笔记</button>
+          <button class="btn-primary" id="btn-win-ok" type="button">收入柜中</button>
+        </div>
+        <div class="brand-card">摸鱼解压实验室 · 原创 3D 解压合集</div>
+      </div>
+    </div>
+  </div>
+
+  <script src="assets/three.min.js"></script>
+  <script src="assets/xhs-bridge.js"></script>
+  <script src="assets/config.js"></script>
+  <script src="assets/data.js"></script>
+  <script src="assets/engine.js"></script>
+  <script src="assets/bgm.js"></script>
+  <script src="assets/audio.js"></script>
+  <script src="assets/renderer3d.js"></script>
+  <script src="assets/card.js"></script>
+  <script src="assets/follow-nudge.js"></script>
+  <script src="assets/recorder.js"></script>
+  <script src="assets/game.js"></script>
+</body>
+</html>

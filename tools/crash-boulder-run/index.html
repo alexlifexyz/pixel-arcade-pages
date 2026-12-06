@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <link rel="icon" href="data:;base64,iVBORw0KGgo=" />
+  <title>古惑狼：巨石逃亡</title>
+  <link rel="stylesheet" href="assets/style.css" />
+</head>
+<body>
+  <canvas id="rec-canvas" width="384" height="832"></canvas>
+
+  <div id="stage-wrap">
+    <canvas id="game-canvas" width="393" height="852"></canvas>
+
+    <header id="top-hud">
+      <div class="hud-stats">
+        <div class="stat-pill">
+          <span class="stat-lbl">逃亡里程</span>
+          <strong class="stat-val tabular" id="val-dist">0 m</strong>
+        </div>
+        <div class="stat-pill">
+          <span class="stat-lbl">芒果 / 碎箱</span>
+          <strong class="stat-val tabular" id="val-collect">0 / 0</strong>
+        </div>
+        <div class="stat-pill">
+          <span class="stat-lbl">巨石距</span>
+          <strong class="stat-val tabular" id="val-gap">6.2 m</strong>
+        </div>
+      </div>
+
+      <div class="hud-actions">
+        <button type="button" class="hud-btn" id="btn-mute">声音开</button>
+        <button type="button" class="hud-btn" id="btn-rank">排行榜</button>
+        <button type="button" class="hud-btn" id="btn-rec">录屏</button>
+        <button type="button" class="hud-btn" id="btn-help">玩法</button>
+      </div>
+
+      <div class="status-strip">
+        <span class="theme-tag" id="val-theme">热带古迹</span>
+        <span class="mask-tag" id="val-masks">面具护盾 x1</span>
+        <span class="combo-tag" id="val-combo" hidden>连击 x0</span>
+      </div>
+    </header>
+
+    <div id="start-overlay" class="center-card">
+      <div class="badge-pill">摸鱼解压实验室 · 3D 巨石追尾</div>
+      <h1>古惑狼：巨石逃亡</h1>
+      <p class="subtitle">巨石就在背后贴地紧追！单指左右划屏换道，上划跃起，下划滑铲，点击屏幕触发招牌旋风转狂碎木箱！</p>
+      <div class="tip-grid">
+        <div class="tip-box"><strong>左右划屏</strong><span>极速换道躲绿箱与断桥</span></div>
+        <div class="tip-box"><strong>点击屏幕</strong><span>旋风转撞碎木箱吸芒果</span></div>
+        <div class="tip-box"><strong>上划跳跃</strong><span>飞跃深渊与踩弹跳箱</span></div>
+        <div class="tip-box"><strong>下划滑铲</strong><span>钻过横木或空中重踏</span></div>
+      </div>
+      <button type="button" class="primary-btn" id="btn-start">立即开跑</button>
+    </div>
+
+    <div id="bottom-controls">
+      <button type="button" class="act-btn act-slide" id="btn-act-slide">下划滑铲</button>
+      <button type="button" class="act-btn act-spin" id="btn-act-spin">旋风转</button>
+      <button type="button" class="act-btn act-jump" id="btn-act-jump">上划跳跃</button>
+    </div>
+
+  </div>
+
+  <div id="toast-bar" class="toast-bar" hidden></div>
+
+  <!-- 结算弹窗 -->
+  <div id="gameover-modal" class="modal" hidden>
+    <div class="panel">
+      <div class="panel-head">
+        <h2>本局逃亡结算</h2>
+        <button type="button" class="close-btn" id="close-gameover">关闭</button>
+      </div>
+      <div class="result-reason" id="go-reason">巨石追上啦</div>
+      <div class="result-big tabular" id="go-dist">0 m</div>
+      <div class="result-title" id="go-title">称号：丛林新兵</div>
+      <div class="result-grid">
+        <div class="res-cell"><span>碎箱总数</span><strong id="go-crates">0</strong></div>
+        <div class="res-cell"><span>芒果总数</span><strong id="go-wumpas">0</strong></div>
+        <div class="res-cell"><span>最高连击</span><strong id="go-combo">0</strong></div>
+        <div class="res-cell"><span>历史最佳</span><strong id="go-best">0 m</strong></div>
+      </div>
+      <div class="panel-actions">
+        <button type="button" class="primary-btn" id="btn-retry">再来一局</button>
+        <button type="button" class="secondary-btn" id="btn-go-rank">查看逃亡排行榜</button>
+        <button type="button" class="secondary-btn" id="btn-share-card">生成战绩卡发笔记</button>
+        <button type="button" class="secondary-btn" id="btn-save-card">保存战绩图到相册</button>
+      </div>
+      <div class="collection-card" id="go-collection-card">
+        <div class="cc-title">摸鱼解压实验室 · 更多解压与怀旧合集</div>
+        <div class="cc-desc">含古惑狼 GBA 怀旧四部曲及海量童年经典，点击查看合集指引</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 排行榜与战绩弹窗 -->
+  <div id="rank-modal" class="modal" hidden>
+    <div class="panel">
+      <div class="panel-head">
+        <h2>巨石逃亡排行榜</h2>
+        <button type="button" class="close-btn" id="close-rank">关闭</button>
+      </div>
+      <div class="lb-tabs" id="lb-tabs">
+        <button type="button" class="lb-tab is-active" data-period="day">日榜</button>
+        <button type="button" class="lb-tab" data-period="week">周榜</button>
+        <button type="button" class="lb-tab" data-period="month">月榜</button>
+        <button type="button" class="lb-tab" data-period="all">总榜</button>
+      </div>
+      <div class="lb-my-bar" id="lb-my-bar"></div>
+      <div class="lb-list" id="lb-list"></div>
+      <div class="result-grid">
+        <div class="res-cell"><span>最高里程</span><strong id="rk-dist">0 m</strong></div>
+        <div class="res-cell"><span>最高碎箱</span><strong id="rk-crates">0</strong></div>
+        <div class="res-cell"><span>最多芒果</span><strong id="rk-wumpas">0</strong></div>
+        <div class="res-cell"><span>累计局数</span><strong id="rk-runs">0</strong></div>
+      </div>
+      <div class="panel-actions">
+        <button type="button" class="primary-btn" id="btn-rk-post">发 720×960 战绩卡笔记</button>
+        <button type="button" class="secondary-btn" id="btn-rk-save">保存战绩卡到相册</button>
+      </div>
+      <div class="collection-card" id="rk-collection-card">
+        <div class="cc-title">摸鱼解压实验室 · 更多解压与怀旧合集</div>
+        <div class="cc-desc">点此查看进主页方式，体验古惑狼 GBA 全系列</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 玩法说明弹窗 -->
+  <div id="help-modal" class="modal" hidden>
+    <div class="panel">
+      <div class="panel-head">
+        <h2>机关与操作指南</h2>
+        <button type="button" class="close-btn" id="close-help">关闭</button>
+      </div>
+      <ul class="help-list">
+        <li><strong>普通木箱 / 弹簧箱</strong>：点击屏幕「旋风转」或跳跃踩碎，爆出芒果并拉开巨石距离。</li>
+        <li><strong>倒计时红箱</strong>：靠近后会倒数 3-2-1 震爆，可用旋风转直接拍碎或快速远离。</li>
+        <li><strong>危险绿箱</strong>：不可旋风硬撞，必须左右划屏换道或跳起越过。</li>
+        <li><strong>守护面具</strong>：开局自带 1 层，每集满 30 颗芒果额外补 1 层；集齐 2 层拾取再得面具将触发极速冲刺！</li>
+        <li><strong>生态进化</strong>：450m 进入极地冰原（巨型雪球追逐），950m 进入火山神庙（熔岩巨石追逐）。</li>
+      </ul>
+      <div class="panel-actions">
+        <button type="button" class="primary-btn" id="btn-help-ok">继续逃亡</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="assets/xhs-bridge.js"></script>
+  <script src="assets/three.min.js"></script>
+  <script src="assets/config.js"></script>
+  <script src="assets/physics.js"></script>
+  <script src="assets/renderer3d.js"></script>
+  <script src="assets/audio.js"></script>
+  <script src="assets/recorder.js"></script>
+  <script src="assets/leaderboard.js"></script>
+  <script src="assets/follow-nudge.js"></script>
+  <script src="assets/game.js"></script>
+</body>
+</html>

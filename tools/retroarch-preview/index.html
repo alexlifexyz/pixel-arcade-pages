@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>RetroArch 掌机</title>
+<script src="handheld/guard.js"></script>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: #d8d8e0;
+    color: #16161c;
+    font: 14px/1.4 PingFang SC, sans-serif;
+    -webkit-touch-callout: none;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+  #styles {
+    width: 100%;
+    max-width: 440px;
+    margin: 8px auto 4px;
+    padding: 0 8px 8px;
+    text-align: center;
+    white-space: normal;
+  }
+  #styles button, #quick button {
+    font: inherit;
+    color: #fff;
+    background: rgba(255,255,255,0.12);
+    border: 0;
+    border-radius: 12px;
+    height: 32px;
+    padding: 0 12px;
+    margin-left: 8px;
+  }
+  #styles button {
+    display: inline-block;
+    background: #fff;
+    color: #16161c;
+    height: 36px;
+    padding: 0 10px;
+    margin: 6px 4px 0 0;
+    font-size: 13px;
+    font-weight: 700;
+    border: 1px solid #16161c;
+  }
+  #styles button.is-on {
+    background: #16161c;
+    color: #fff;
+    box-shadow: 0 0 0 2px #16161c;
+  }
+  #stage { width: 100%; max-width: 440px; margin: 0 auto; }
+  #stage.is-land { width: 100%; max-width: none; }
+  #play { position: relative; }
+  #screen { display: block; width: 100%; background: #000; touch-action: none; }
+  #skin-wrap {
+    position: relative;
+    line-height: 0;
+    touch-action: none;
+    -webkit-touch-callout: none;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+  #skin { display: block; width: 100%; height: auto; touch-action: none; -webkit-user-drag: none; }
+  #sink { position: absolute; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; z-index: 1; -webkit-user-drag: none; }
+  #skin, #sink, .key { filter: brightness(1.14) contrast(1.05); }
+  #veil, #keys { position: absolute; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; }
+  #keys { z-index: 2; }
+  #veil { z-index: 3; }
+  .key[data-press="fade"] { -webkit-transition: opacity 40ms linear; transition: opacity 40ms linear; }
+  #ra { position: absolute; left: 0; top: 0; width: 100%; height: 100%; z-index: 4; pointer-events: none; }
+  .ra-key { position: absolute; -webkit-user-drag: none; -webkit-touch-callout: none; }
+  .ra-key.is-down { -webkit-filter: brightness(1.65); filter: brightness(1.65); }
+  body.is-ra #skin, body.is-ra #sink, body.is-ra #keys, body.is-ra #veil { display: none; }
+  body.is-ra #skin-wrap { background: #141414; }
+  .key {
+    position: absolute;
+    transform-origin: 50% 50%;
+    -webkit-user-drag: none;
+    -webkit-touch-callout: none;
+  }
+  #veil { background: rgba(255,255,255,0.26); mix-blend-mode: screen; }
+  body.look-famicom #veil { background: rgba(255,214,186,0.24); }
+  body.look-mint #veil { background: rgba(176,255,220,0.22); }
+  body.look-grape #veil { background: rgba(214,196,255,0.26); }
+  body.look-night #veil { background: transparent; }
+  body.look-famicom { background: #2c241c; }
+  body.look-famicom #skin, body.look-famicom #sink, body.look-famicom .key { filter: sepia(0.28) saturate(1.35) brightness(1.16); }
+  body.look-famicom #styles button { background: #f6ead8; color: #6a2428; }
+  body.look-mint { background: #163028; }
+  body.look-mint #skin, body.look-mint #sink, body.look-mint .key { filter: hue-rotate(88deg) saturate(0.9) brightness(1.18); }
+  body.look-mint #styles button { background: #e7f6ef; color: #1c3c32; }
+  body.look-grape { background: #241f30; }
+  body.look-grape #skin, body.look-grape #sink, body.look-grape .key { filter: hue-rotate(255deg) saturate(0.75) brightness(1.16); }
+  body.look-grape #styles button { background: #eee8f8; color: #3a2a58; }
+  body.look-night { background: #07080b; }
+  body.look-night #skin, body.look-night #sink, body.look-night .key { filter: none; }
+  body.look-night #styles button { background: #3a3d46; color: #f4f4f6; border-color: rgba(255,255,255,0.35); }
+  #styles button.is-on,
+  body.look-famicom #styles button.is-on,
+  body.look-mint #styles button.is-on,
+  body.look-grape #styles button.is-on,
+  body.look-night #styles button.is-on {
+    background: #16161c;
+    color: #fff;
+    box-shadow: 0 0 0 2px #16161c;
+  }
+  body.look-night #styles button.is-on { box-shadow: 0 0 0 2px #fff; }
+  #stage.is-land #screen { position: absolute; }
+  body.is-land #styles { display: none; }
+  body.is-turn { overflow: hidden; }
+  body.is-turn #app {
+    position: fixed;
+    width: 100vh;
+    height: 100vw;
+    top: 0;
+    left: 100vw;
+    margin: 0;
+    -webkit-transform: rotate(90deg);
+    transform: rotate(90deg);
+    -webkit-transform-origin: 0 0;
+    transform-origin: 0 0;
+    overflow: hidden;
+  }
+  #quick {
+    position: fixed;
+    left: 0; right: 0; top: 0; bottom: 0;
+    z-index: 40;
+    background: rgba(0,0,0,0.45);
+    padding: 72px 0 24px;
+  }
+  #quick:not([hidden]) {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  #quick .sheet {
+    width: 268px;
+    max-width: calc(100% - 72px);
+    margin: 0;
+    padding: 10px 6px 4px;
+    font-size: 0;
+    background: #f7f7f8;
+    border-radius: 18px;
+  }
+  #quick button {
+    display: inline-block;
+    width: 46%;
+    height: 40px;
+    margin: 0 2% 8px;
+    border-radius: 14px;
+    background: #fff;
+    color: #16161c;
+    border: 1px solid rgba(0,0,0,0.12);
+    font-size: 13px;
+    font-weight: 700;
+  }
+  #quick button.is-on { background: rgba(255,255,255,0.32); }
+  #quick [data-tool="close"] { width: 96%; }
+  #lab-toast {
+    position: fixed;
+    z-index: 50;
+    left: 50%;
+    bottom: 18px;
+    transform: translateX(-50%);
+    background: rgba(0,0,0,0.82);
+    color: #fff;
+    padding: 8px 12px;
+    border-radius: 999px;
+    opacity: 0;
+    pointer-events: none;
+  }
+  #lab-toast.show { opacity: 1; }
+  #game-frame {
+    position: fixed;
+    left: -5000px;
+    top: 0;
+    width: 480px;
+    height: 720px;
+    opacity: 0;
+    pointer-events: none;
+    border: 0;
+  }
+</style>
+</head>
+<body class="look-clear is-ra">
+<div id="app">
+<select id="view" hidden><option value="portrait">竖屏</option><option value="landscape">横屏</option></select>
+<select id="game" hidden><option value="mario-nes">马里奥</option></select>
+<select id="profile" hidden><option value="two">两键</option></select>
+<div id="stage">
+  <div id="play">
+    <canvas id="screen" width="390" height="366"></canvas>
+    <div id="skin-wrap">
+      <img id="skin" alt="掌机按键" draggable="false">
+      <img id="sink" alt="" draggable="false">
+      <div id="veil"></div>
+      <div id="keys"></div>
+      <div id="ra"></div>
+    </div>
+  </div>
+</div>
+<div id="styles">
+  <button type="button" data-skin="gba" class="is-on">GBA</button>
+  <button type="button" data-skin="snes">超任</button>
+  <button type="button" data-skin="nes">红白机</button>
+  <button type="button" data-skin="gbc">GBC</button>
+  <button id="orient" type="button">横屏</button>
+  <button id="color-btn" type="button">配色</button>
+  <button id="menu-btn" type="button">菜单</button>
+</div>
+<div id="quick" hidden>
+  <div class="sheet">
+    <button type="button" data-tool="save">存档</button>
+    <button type="button" data-tool="load">读档</button>
+    <button type="button" data-tool="fast">加速</button>
+    <button type="button" data-tool="sound">声音</button>
+    <button type="button" data-tool="close">关闭</button>
+    <div id="quick-land" hidden>
+      <button type="button" data-tool="orient">竖屏</button>
+      <button type="button" data-skin="gba">GBA</button>
+      <button type="button" data-skin="snes">超任</button>
+      <button type="button" data-skin="nes">红白机</button>
+      <button type="button" data-skin="gbc">GBC</button>
+      <button type="button" data-tool="color">配色</button>
+    </div>
+  </div>
+</div>
+<div id="lab-toast"></div>
+</div>
+<script src="mario/assets/nes.min.js"></script>
+<script src="mario/assets/config.js"></script>
+<script src="mario/assets/rom.js"></script>
+<script src="mario/assets/core.js"></script>
+<script src="handheld/flags.js"></script>
+<script src="handheld/model.js"></script>
+<script src="handheld/paint.js"></script>
+<script src="xhs-bridge.js"></script>
+<script src="handheld/lab.js"></script>
+</body>
+</html>

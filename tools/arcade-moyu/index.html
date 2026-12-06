@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>愤怒的摸鱼团子 · 摸鱼解压实验室</title>
+  <link rel="icon" href="data:," />
+  <link rel="stylesheet" href="./assets/style.css" />
+</head>
+<body>
+  <div id="app-shell">
+    <canvas id="game-canvas" class="w-full h-full block touch-none"></canvas>
+
+    <div id="fx-layer" class="absolute inset-0 pointer-events-none overflow-hidden z-20"></div>
+
+    <!-- 顶部居中 HUD（避让左上返回键与右上胶囊分享键） -->
+    <div class="top-hud-container">
+      <div class="top-hud-row">
+        <button id="btn-record" class="neo-btn bg-white text-black text-xs font-black px-2.5 py-1 rounded-full flex items-center gap-1.5">
+          <span id="rec-dot" class="w-2.5 h-2.5 rounded-full bg-[#FF2442] inline-block"></span>
+          <span id="rec-label">录屏</span>
+        </button>
+        <button id="btn-rank" class="neo-btn bg-[#FFD60A] text-black text-xs font-black px-2.5 py-1 rounded-full">
+          元气榜
+        </button>
+        <button id="btn-sound" class="neo-btn bg-[#2ED5D5] text-black text-xs font-black px-2 py-1 rounded-full">
+          音乐: 开
+        </button>
+        <button id="btn-shot" class="neo-btn bg-white text-black text-xs font-black px-2 py-1 rounded-full">
+          截图
+        </button>
+      </div>
+      <div class="neo-btn bg-white/95 text-black px-3 py-1 rounded-xl inline-flex items-center gap-2 text-xs font-extrabold w-fit">
+        <span id="hud-level" class="bg-[#FF9F0A] px-1.5 py-0.5 rounded border border-black text-[11px]">第1关</span>
+        <span>班味粉碎: <b id="hud-score" class="text-[#FF2442]">0</b></span>
+        <span class="text-gray-400">|</span>
+        <span>余弹: <b id="hud-ammo">4</b></span>
+      </div>
+    </div>
+
+    <!-- 轻量级无阻断过关提示横幅（自动淡出，不打断连续射击） -->
+    <div id="level-pass-banner" class="hidden absolute top-1/3 left-1/2 -translate-x-1/2 -translate-y-1/2 z-40 pointer-events-none text-center">
+      <div class="neo-card bg-[#FFD60A] text-black font-black text-base px-6 py-3 rounded-2xl border-4 border-black shadow-xl">
+        <div id="pass-title" class="text-lg mb-0.5">物理超度成功！</div>
+        <div id="pass-sub" class="text-xs text-gray-800 font-extrabold">班味大减 -500 · 正在进入下一关</div>
+      </div>
+    </div>
+
+    <!-- 拉弓临时取消区域（拖动至此松手取消发射） -->
+    <div id="cancel-zone" class="hidden absolute top-14 left-1/2 -translate-x-1/2 z-30 pointer-events-none transition-all duration-150">
+      <div id="cancel-badge" class="px-4 py-1.5 rounded-full border-2 border-black bg-white/95 text-black font-black text-xs shadow-md flex items-center justify-center">
+        <span>拖动到此处取消发射</span>
+      </div>
+    </div>
+
+    <!-- 单手蓄力提示 -->
+    <div id="drag-hint" class="absolute bottom-28 left-1/2 -translate-x-1/2 z-20 pointer-events-none text-center">
+      <div class="bg-black/75 text-white text-xs font-bold px-3 py-1.5 rounded-full border border-white/30">
+        底部任意处下拉蓄力 · 空中点屏放技能
+      </div>
+    </div>
+
+    <!-- 底部居中工具栏（抬高避让全面屏手势条） -->
+    <div class="bottom-hud-container">
+      <div class="bottom-toolbar">
+        <button id="btn-targets" class="neo-btn bg-white text-black">
+          换靶子字
+        </button>
+        <button id="btn-blob" class="neo-btn bg-[#2ED5D5] text-black">
+          切团子
+        </button>
+        <button id="btn-reset" class="neo-btn bg-[#FFD60A] text-black">
+          重置
+        </button>
+        <button id="btn-boss" class="neo-btn bg-zinc-900 text-white">
+          老板键
+        </button>
+      </div>
+    </div>
+
+    <!-- 弹窗：换靶子字 -->
+    <div id="modal-targets" class="modal-overlay hidden">
+      <div class="modal-sheet neo-card">
+        <div class="modal-header">
+          <h3 class="font-black text-base text-black">自定义你的出气靶子</h3>
+          <button data-close="modal-targets" class="neo-btn bg-white px-2.5 py-1 rounded-lg text-xs font-black">关闭</button>
+        </div>
+        <div class="modal-body">
+          <label class="block text-xs font-bold text-gray-700 mb-1.5">选择推荐烦心事模式：</label>
+          <div class="grid grid-cols-2 gap-1.5 mb-2.5">
+            <button class="preset-btn neo-btn bg-[#FFD60A] text-xs font-black py-1.5 rounded-lg" data-preset="worker">打工人模式</button>
+            <button class="preset-btn neo-btn bg-[#2ED5D5] text-xs font-black py-1.5 rounded-lg" data-preset="student">学生党模式</button>
+            <button class="preset-btn neo-btn bg-white text-xs font-black py-1.5 rounded-lg" data-preset="single">催婚脱单模式</button>
+            <button class="preset-btn neo-btn bg-white text-xs font-black py-1.5 rounded-lg" data-preset="diet">减肥克星模式</button>
+            <button class="preset-btn neo-btn bg-white text-xs font-black py-1.5 rounded-lg" data-preset="mind">情绪排毒模式</button>
+            <button class="preset-btn neo-btn bg-[#FF9F0A] text-xs font-black py-1.5 rounded-lg" data-preset="office">工位防甩锅</button>
+          </div>
+          <label class="block text-xs font-bold text-gray-700 mb-1">输入烦心词（逗号或空格分隔，最多6个）：</label>
+          <input id="input-targets" type="text" class="w-full border-2 border-black rounded-xl px-3 py-2 text-sm font-bold bg-white mb-2" placeholder="例如：周一,周报,PPT,改需求,KPI" />
+          <div class="text-[11px] font-bold text-gray-600 mb-2 flex flex-wrap gap-1.5" id="hot-word-chips"></div>
+        </div>
+        <div class="modal-footer">
+          <button id="btn-apply-targets" class="neo-btn w-full bg-[#FF9F0A] text-black font-black text-xs py-2.5 rounded-xl">应用并重建出气大楼</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 弹窗：选择出战摸鱼团子 -->
+    <div id="modal-blob" class="modal-overlay hidden">
+      <div class="modal-sheet neo-card">
+        <div class="modal-header">
+          <h3 class="font-black text-base text-black">选择出战摸鱼团子</h3>
+          <button data-close="modal-blob" class="neo-btn bg-white px-2.5 py-1 rounded-lg text-xs font-black">关闭</button>
+        </div>
+        <div class="modal-body">
+          <div class="grid grid-cols-2 gap-2" id="blob-list"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 弹窗：实时排行榜 / 元气榜 -->
+    <div id="modal-rank" class="modal-overlay hidden">
+      <div class="modal-sheet neo-card">
+        <div class="modal-header">
+          <h3 class="font-black text-base text-black">摸鱼解压实验室 · 元气榜</h3>
+          <button data-close="modal-rank" class="neo-btn bg-white px-2.5 py-1 rounded-lg text-xs font-black">关闭</button>
+        </div>
+
+        <!-- 玩家专属元气身份条（头像、昵称与一键授权） -->
+        <div id="rank-my-card" class="bg-white border-2 border-black rounded-xl p-2.5 mb-2.5 flex items-center justify-between shadow-sm">
+          <div class="flex items-center gap-2 min-w-0">
+            <div id="my-avatar-wrap" class="w-9 h-9 rounded-full border-2 border-black overflow-hidden flex-shrink-0 bg-[#FFD60A] flex items-center justify-center font-black text-sm">
+              <span id="my-avatar-char">鱼</span>
+            </div>
+            <div class="min-w-0">
+              <div class="flex items-center gap-1">
+                <span id="my-nickname" class="text-xs font-black truncate text-black max-w-[120px]">摸鱼打工人</span>
+                <span id="my-auth-badge" class="hidden text-[9px] bg-green-100 text-green-800 border border-green-600 px-1 rounded font-bold">已同步</span>
+              </div>
+              <div id="my-stats-text" class="text-[10px] text-gray-500 font-bold truncate">最高战绩: 0分 · 尚未开炮</div>
+            </div>
+          </div>
+          <button id="btn-auth-user" class="neo-btn bg-[#FFD60A] text-black text-xs font-black px-2 py-1 rounded-lg flex-shrink-0">
+            授权同步
+          </button>
+        </div>
+
+        <div class="flex gap-2 mb-2 flex-shrink-0">
+          <button id="tab-warriors" class="neo-btn flex-1 bg-[#FF9F0A] text-xs font-black py-1.5 rounded-lg">全国拆楼元气榜</button>
+          <button id="tab-grievance" class="neo-btn flex-1 bg-white text-xs font-black py-1.5 rounded-lg">全网怨气热词榜</button>
+        </div>
+        <div class="modal-body">
+          <div id="rank-content" class="space-y-1.5 text-xs"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 弹窗：通关/结算与发笔记 -->
+    <div id="modal-settle" class="modal-overlay hidden">
+      <div class="modal-sheet neo-card text-center">
+        <div class="modal-header justify-center relative">
+          <div class="inline-block bg-[#FFD60A] border-2 border-black px-3 py-0.5 rounded-full text-xs font-black">
+            物理超度成功
+          </div>
+          <button data-close="modal-settle" class="neo-btn bg-white px-2.5 py-1 rounded-lg text-xs font-black absolute right-0">关闭</button>
+        </div>
+        <div class="modal-body">
+          <h2 id="settle-title" class="text-xl font-black text-black mb-1">国家一级拆楼摸鱼师</h2>
+          <p id="settle-desc" class="text-xs font-bold text-gray-700 mb-2.5"></p>
+
+          <!-- 战报海报高清预览（真画面+战绩大字，彻底告别黑屏） -->
+          <div id="poster-preview-wrap" class="mb-3 rounded-xl overflow-hidden border-2 border-black bg-white shadow-md relative">
+            <img id="settle-poster-img" class="w-full max-h-48 object-contain bg-amber-50 block mx-auto" alt="高光战报海报" />
+          </div>
+
+          <button id="btn-publish-xhs" class="neo-btn pulse-cta w-full bg-[#FF2442] text-white font-black text-sm py-3 rounded-xl mb-2 flex items-center justify-center gap-1.5">
+            一键发笔记炫耀（带同款小工具）
+          </button>
+
+          <div class="flex gap-2">
+            <button id="btn-next-level" class="neo-btn flex-1 bg-[#FFD60A] text-black font-black text-xs py-2.5 rounded-xl">
+              继续开炮挑战
+            </button>
+            <button id="btn-save-shot" class="neo-btn flex-1 bg-[#2ED5D5] text-black font-black text-xs py-2.5 rounded-xl">
+              保存战绩海报
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 弹窗：工位摸鱼物资空投（关注后免费倒计时补充弹药） -->
+    <div id="modal-supply-airdrop" class="modal-overlay hidden">
+      <div class="modal-sheet neo-card text-center py-5 px-4">
+        <div class="inline-block bg-[#FFD60A] text-black font-black text-xs px-3 py-1 rounded-full border-2 border-black mb-3">
+          工位摸鱼物资空投
+        </div>
+        <h3 class="text-base font-black text-black mb-1">弹药耗尽，特快空投正在赶来</h3>
+        <p class="text-xs font-bold text-gray-600 mb-4">你是尊贵的已关注摸鱼达人，正在为您免费派发加量弹药箱</p>
+        
+        <div class="w-20 h-20 mx-auto rounded-2xl bg-zinc-900 border-4 border-black text-[#FFD60A] flex flex-col items-center justify-center mb-4 shadow-lg">
+          <span id="airdrop-countdown-num" class="text-3xl font-black font-mono leading-none">5</span>
+          <span class="text-[10px] text-gray-300 font-bold mt-1">秒后装填</span>
+        </div>
+
+        <div class="w-full bg-gray-200 border-2 border-black rounded-full h-3 mb-4 overflow-hidden">
+          <div id="airdrop-progress-bar" class="bg-[#2ED5D5] h-full transition-all duration-200" style="width: 100%;"></div>
+        </div>
+
+        <button id="btn-skip-airdrop-reset" class="neo-btn w-full bg-white text-black font-black text-xs py-2.5 rounded-xl border-2 border-black">
+          不想等待，直接重置本关
+        </button>
+      </div>
+    </div>
+
+    <!-- 老板键高仿 Excel 全屏浮层（点击任意处退出） -->
+    <div id="boss-overlay" class="hidden absolute inset-0 bg-white z-50 flex flex-col text-black text-xs select-none">
+      <div class="bg-[#217346] text-white px-3 py-3 safe-top flex items-center justify-between font-bold">
+        <span>Q4_季度核心指标复盘_最终版V3.xlsx</span>
+        <button id="btn-exit-boss" class="neo-btn bg-[#FFD60A] text-black px-3 py-1 rounded text-xs font-black">
+          退出摸鱼模式
+        </button>
+      </div>
+      <div class="bg-gray-100 border-b px-2 py-1 text-[11px] text-gray-600 flex gap-3">
+        <span>文件</span><span>开始</span><span>插入</span><span>页面布局</span><span>公式</span><span>数据</span><span>视图</span>
+      </div>
+      <div class="overflow-auto flex-1 p-3 flex flex-col items-center justify-center" id="boss-sheet-area">
+        <div class="w-full max-w-sm mx-auto">
+          <table class="w-full border-collapse text-[11px] bg-white shadow-sm">
+            <thead>
+              <tr class="bg-gray-200 text-gray-700">
+                <th class="border p-1.5">战略模块</th>
+                <th class="border p-1.5">Q3完成</th>
+                <th class="border p-1.5">Q4目标</th>
+                <th class="border p-1.5">环比增长</th>
+                <th class="border p-1.5">ROI归因</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr><td class="border p-1.5">用户留存漏斗模型</td><td class="border p-1.5">42.8%</td><td class="border p-1.5">48.0%</td><td class="border p-1.5 text-green-700">+5.2%</td><td class="border p-1.5">3.42</td></tr>
+              <tr><td class="border p-1.5">私域沉淀与裂变链路</td><td class="border p-1.5">18.4%</td><td class="border p-1.5">22.5%</td><td class="border p-1.5 text-green-700">+4.1%</td><td class="border p-1.5">2.88</td></tr>
+              <tr><td class="border p-1.5">核心业务端到端耗时</td><td class="border p-1.5">142ms</td><td class="border p-1.5">110ms</td><td class="border p-1.5 text-green-700">-22.5%</td><td class="border p-1.5">5.10</td></tr>
+              <tr><td class="border p-1.5">用户全生命周期LTV</td><td class="border p-1.5">128.5元</td><td class="border p-1.5">156.0元</td><td class="border p-1.5 text-green-700">+21.4%</td><td class="border p-1.5">4.05</td></tr>
+              <tr><td class="border p-1.5">渠道流量精细化承接</td><td class="border p-1.5">64.2%</td><td class="border p-1.5">71.0%</td><td class="border p-1.5 text-green-700">+6.8%</td><td class="border p-1.5">3.75</td></tr>
+              <tr><td class="border p-1.5">大客户复购周期优化</td><td class="border p-1.5">14.2天</td><td class="border p-1.5">11.5天</td><td class="border p-1.5 text-green-700">-19.0%</td><td class="border p-1.5">2.95</td></tr>
+            </tbody>
+          </table>
+          <div class="mt-4 p-3 bg-gray-50 border border-dashed border-gray-300 rounded text-center text-gray-500 text-[11px]">
+            摸鱼保护中：点击屏幕任意处或按右上角按钮即可安全返回游戏
+          </div>
+        </div>
+      </div>
+      <div class="p-2 bg-gray-100 text-[10px] text-gray-500 text-center border-t">
+        按空格键或点击此处即可安全返回游戏
+      </div>
+    </div>
+
+    <!-- 弹窗：余弹用尽关注作者领弹药 -->
+    <div id="modal-follow-hook" class="modal-overlay hidden">
+      <div class="modal-sheet neo-card text-center">
+        <div class="modal-header justify-center relative">
+          <div class="inline-block bg-[#FF2442] text-white px-3 py-0.5 rounded-full text-xs font-black">
+            弹药告急
+          </div>
+        </div>
+        <div class="modal-body py-2">
+          <div class="w-16 h-16 mx-auto mb-2 bg-[#FFD60A] rounded-2xl border-2 border-black flex items-center justify-center text-2xl font-black shadow-md">
+            +5
+          </div>
+          <h3 class="text-base font-black text-black mb-1">余弹已用尽！</h3>
+          <p class="text-xs font-bold text-gray-700 mb-3 leading-relaxed">
+            关注作者「Alex 游戏百宝箱」<br/>立即获得 <span class="text-[#FF2442] font-black">5 枚强力团子</span> 支援，主页还有 200+ 款经典游戏！
+          </p>
+          <button id="btn-follow-claim" class="neo-btn pulse-cta w-full bg-[#FF2442] text-white font-black text-sm py-3 rounded-xl mb-2 flex items-center justify-center gap-1.5">
+            关注作者并领取 +5 弹药
+          </button>
+          <button id="btn-follow-skip" class="neo-btn w-full bg-white text-gray-700 font-bold text-xs py-2 rounded-xl">
+            放弃挑战，查看战报
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 统一 Toast 提示 -->
+    <div id="toast" class="hidden absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-60 neo-btn bg-black text-white text-xs font-black px-4 py-2.5 rounded-xl text-center"></div>
+  </div>
+
+  <script src="./assets/app.js"></script>
+  <script src="assets/xhs-follow-kit.js"></script>
+</body>
+</html>

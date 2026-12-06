@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover" />
+  <title>软猫装箱子</title>
+  <style>
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; }
+    html, body {
+      margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", sans-serif;
+      background: #FFF0E4; color: #4A2538;
+    }
+    #app {
+      position: relative; width: 100%; height: 100%; display: flex; flex-direction: column;
+      padding-top: calc(env(safe-area-inset-top, 0px) + 52px);
+      padding-bottom: env(safe-area-inset-bottom, 0px);
+      background: linear-gradient(180deg, #FFF5EC 0%, #FFE4CE 100%);
+    }
+
+    /* 顶部栏（零 flex gap，全 margin 兼容老 WebView） */
+    .top-bar {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 4px 12px 6px 12px; flex-shrink: 0;
+    }
+    .score-group { display: flex; align-items: center; }
+    .score-pill {
+      background: rgba(255, 255, 255, 0.92); border: 2px solid #F2B880;
+      border-radius: 14px; padding: 4px 10px; margin-right: 6px;
+      text-align: center; box-shadow: 0 3px 0 rgba(220, 148, 86, 0.22);
+    }
+    .score-lbl { font-size: 10px; font-weight: 700; color: #A66840; }
+    .score-val { font-size: 15px; font-weight: 900; color: #D9531E; line-height: 1.1; }
+    .next-box {
+      display: flex; align-items: center; background: rgba(255, 255, 255, 0.92);
+      border: 2px solid #FFB3CF; border-radius: 14px; padding: 2px 8px;
+    }
+    .next-lbl { font-size: 10px; font-weight: 800; color: #B84272; margin-right: 4px; }
+    #next-cat-canvas { width: 34px; height: 34px; display: block; }
+
+    .ctrl-bar {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 0 12px 6px 12px; flex-shrink: 0;
+    }
+    .ctrl-left, .ctrl-right { display: flex; align-items: center; }
+    .mini-btn {
+      border: 2px solid #F4B98A; background: rgba(255,255,255,0.92); color: #8A4A28;
+      border-radius: 999px; padding: 5px 10px; font-size: 11px; font-weight: 800;
+      margin-right: 6px; cursor: pointer;
+    }
+    .mini-btn:last-child { margin-right: 0; }
+    .mini-btn.gift {
+      border-color: #FF4D88; background: linear-gradient(180deg, #FF7DA8, #FF4683);
+      color: #FFFFFF; box-shadow: 0 3px 0 #C8235D; animation: pulseBtn 1.5s infinite;
+    }
+    .mini-btn.gift.claimed {
+      animation: none; border-color: #4CD47E; background: #EAFFF2; color: #1E9B52; box-shadow: none;
+    }
+    .mini-btn.rec-on {
+      border-color: #FF2E54; background: #FF3B5C; color: #FFFFFF; animation: pulseBtn 1s infinite;
+    }
+    @keyframes pulseBtn {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.04); }
+    }
+
+    /* 主舞台 */
+    #stage-wrap {
+      position: relative; flex: 1; min-height: 280px; width: 100%; overflow: hidden;
+    }
+    #stage { display: block; width: 100%; height: 100%; touch-action: none; }
+
+    /* 底部道具与快捷栏 */
+    .bottom-bar {
+      flex-shrink: 0; display: flex; align-items: center; justify-content: space-between;
+      padding: 8px 12px 10px 12px;
+      background: rgba(255, 255, 255, 0.94);
+      border-top: 2.5px solid #F6C89E;
+      border-radius: 22px 22px 0 0;
+      box-shadow: 0 -5px 16px rgba(190, 120, 68, 0.12);
+    }
+    .prop-btn {
+      flex: 1; display: flex; align-items: center; justify-content: center;
+      border: 2px solid #FFB3CF; background: #FFF6FA; border-radius: 14px;
+      padding: 9px 6px; margin-right: 8px; cursor: pointer;
+      font-size: 12px; font-weight: 800; color: #B83B6A;
+      box-shadow: 0 3px 0 rgba(255, 130, 178, 0.28);
+    }
+    .prop-btn:last-child { margin-right: 0; }
+    .prop-btn.alt { border-color: #F6B97A; background: #FFF8EE; color: #B85B14; box-shadow: 0 3px 0 rgba(230, 148, 72, 0.25); }
+    .prop-btn.plain { flex: 0.72; border-color: #D9C4D0; background: #FAF6F8; color: #6B4A5C; box-shadow: 0 3px 0 rgba(160, 130, 148, 0.2); }
+    .prop-cnt {
+      display: inline-block; margin-left: 5px; padding: 1px 6px; border-radius: 999px;
+      background: #FF4D88; color: #FFFFFF; font-size: 11px;
+    }
+    .prop-btn.alt .prop-cnt { background: #F59E0B; }
+
+    /* 弹窗通用 */
+    .modal {
+      position: fixed; inset: 0; z-index: 50; display: none;
+      align-items: center; justify-content: center; padding: 18px;
+      background: rgba(74, 37, 56, 0.48);
+    }
+    .modal.open { display: flex; }
+    .modal-box {
+      width: 100%; max-width: 380px; max-height: 82vh;
+      background: #FFF9F5; border: 3px solid #FF9EC0; border-radius: 24px;
+      display: flex; flex-direction: column; overflow: hidden;
+      box-shadow: 0 14px 36px rgba(105, 32, 68, 0.28);
+    }
+    .modal-head {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 12px 16px; background: linear-gradient(180deg, #FFEAF3, #FFD9EA);
+      border-bottom: 2px solid #FFB8D2;
+    }
+    .modal-title { font-size: 16px; font-weight: 800; color: #52263C; }
+    .modal-close {
+      border: 2px solid #FF9EC0; background: #FFFFFF; color: #C9386B;
+      border-radius: 999px; padding: 4px 12px; font-size: 12px; font-weight: 800; cursor: pointer;
+    }
+    .modal-body { padding: 12px 14px; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+
+    #dex-summary { font-size: 12px; font-weight: 700; color: #A65E7D; margin-bottom: 10px; text-align: center; }
+    #dex-grid { display: flex; flex-wrap: wrap; justify-content: space-between; }
+    .dex-card {
+      width: 48.5%; margin-bottom: 10px; padding: 8px;
+      background: #FFFFFF; border: 2px solid #FFD1E3; border-radius: 16px; text-align: center;
+    }
+    .dex-card.locked { background: #F7F1F4; border-color: #E5D6DE; }
+    .dex-thumb { width: 72px; height: 72px; display: block; margin: 0 auto; }
+    .dex-name { font-size: 12px; font-weight: 800; color: #4A2538; margin-top: 2px; }
+    .dex-hint { font-size: 10px; color: #9A5C78; margin-top: 2px; line-height: 1.35; }
+
+    #cert-canvas { width: 100%; max-width: 310px; height: auto; display: block; margin: 0 auto; border-radius: 14px; }
+    .share-row { display: flex; justify-content: space-between; margin-top: 10px; }
+    .share-btn {
+      width: 48.5%; border: 2px solid #FF9EC0; background: #FFFFFF; color: #C9386B;
+      border-radius: 12px; padding: 9px 8px; font-size: 12px; font-weight: 800; cursor: pointer;
+    }
+    .share-btn.note {
+      border-color: #FF4D88; background: linear-gradient(180deg, #FF7DA8, #FF4683); color: #FFFFFF;
+      box-shadow: 0 3px 0 #C8235D;
+    }
+    .share-tip { text-align: center; font-size: 11px; color: #9A5C78; margin-top: 6px; }
+
+    .follow-card {
+      display: flex; align-items: center; justify-content: space-between;
+      background: linear-gradient(135deg, #FFF0F6, #FFE2F2);
+      border: 2px solid #FF8AB4; border-radius: 16px; padding: 10px 12px; margin-top: 8px;
+    }
+    .follow-card-txt { flex: 1; margin-right: 8px; }
+    .follow-card-t { font-size: 13px; font-weight: 800; color: #C2255C; }
+    .follow-card-s { font-size: 11px; color: #8A4A68; margin-top: 2px; }
+    .follow-card-btn {
+      border: none; border-radius: 999px; padding: 7px 12px; font-size: 12px; font-weight: 800;
+      color: #FFFFFF; background: linear-gradient(180deg, #FF7CA8, #FF4683); box-shadow: 0 3px 0 #C8235D;
+      cursor: pointer; white-space: nowrap;
+    }
+
+    .gift-box { display: flex; flex-direction: column; align-items: center; text-align: center; }
+    #gift-king-canvas { width: 140px; height: 140px; display: block; margin: 0 auto; }
+    .perk-list {
+      width: 100%; background: #FFFFFF; border: 2px solid #FFD4E5; border-radius: 14px;
+      padding: 10px 12px; margin: 8px 0 12px 0; text-align: left;
+    }
+    .perk-item { font-size: 12px; font-weight: 700; color: #5A2C44; margin-bottom: 5px; }
+    .perk-item:last-child { margin-bottom: 0; }
+    .primary-btn {
+      border: none; border-radius: 999px; padding: 10px 26px; font-size: 14px; font-weight: 800;
+      color: #FFFFFF; background: linear-gradient(180deg, #FF7CA8, #FF4D88);
+      box-shadow: 0 4px 0 #C92A62; cursor: pointer;
+    }
+    .cert-actions { display: flex; justify-content: center; margin-top: 10px; }
+
+    .rank-tabs { display: flex; justify-content: center; margin-bottom: 10px; }
+    .rank-tab {
+      border: 2px solid #FFB8D2; background: #FFFFFF; color: #9A5575;
+      border-radius: 999px; padding: 5px 16px; font-size: 12px; font-weight: 800;
+      margin: 0 5px; cursor: pointer;
+    }
+    .rank-tab.active {
+      border-color: #FF4D88; background: linear-gradient(180deg, #FF7DA8, #FF4683); color: #FFFFFF;
+    }
+    .rank-list { max-height: 250px; overflow-y: auto; }
+    .rank-row {
+      display: flex; align-items: center; justify-content: space-between;
+      background: #FFFFFF; border: 2px solid #FFE0EC; border-radius: 12px;
+      padding: 8px 12px; margin-bottom: 6px;
+    }
+    .rank-row.top1 { background: #FFFBEB; border-color: #FCD34D; }
+    .rank-no { font-size: 13px; font-weight: 900; color: #E05A2B; width: 42px; }
+    .rank-nick { flex: 1; font-size: 12px; font-weight: 700; color: #4A2538; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .rank-score { font-size: 13px; font-weight: 900; color: #FF4D88; margin-left: 8px; }
+    .rank-me-bar {
+      display: flex; align-items: center; justify-content: space-between;
+      background: #FFF0F6; border: 2px solid #FF9EC0; border-radius: 14px;
+      padding: 9px 12px; margin-top: 8px; font-size: 12px; font-weight: 800; color: #B83B6A;
+    }
+
+    #toast {
+      position: fixed; left: 50%; top: calc(env(safe-area-inset-top, 0px) + 102px);
+      transform: translate(-50%, -10px); opacity: 0; pointer-events: none; z-index: 80;
+      background: rgba(74, 37, 56, 0.9); color: #FFFFFF;
+      padding: 7px 16px; border-radius: 999px; font-size: 12px; font-weight: 700;
+      transition: all 0.2s ease;
+    }
+    #toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+    #follow-bar {
+      position: fixed; left: 12px; right: 12px; top: calc(env(safe-area-inset-top, 0px) + 56px);
+      z-index: 70; display: none; align-items: center; justify-content: space-between;
+      background: rgba(255, 255, 255, 0.96); border: 2px solid #FF8EB2; border-radius: 16px;
+      padding: 8px 12px; box-shadow: 0 8px 20px rgba(180, 62, 112, 0.2);
+    }
+    #follow-bar.show { display: flex; }
+    .follow-txt { font-size: 12px; font-weight: 700; color: #52263C; flex: 1; margin-right: 8px; }
+    .follow-go {
+      border: none; border-radius: 999px; padding: 5px 12px; font-size: 12px; font-weight: 800;
+      background: #FF4D88; color: #FFFFFF; cursor: pointer; margin-right: 6px;
+    }
+    .follow-close {
+      border: none; background: transparent; color: #A66080; font-size: 12px; font-weight: 700; cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <div class="top-bar">
+      <div class="score-group">
+        <div class="score-pill">
+          <div class="score-lbl">当前得分</div>
+          <div class="score-val" id="hud-score">0</div>
+        </div>
+        <div class="score-pill">
+          <div class="score-lbl">最高纪录</div>
+          <div class="score-val" id="hud-best">0</div>
+        </div>
+      </div>
+      <div class="next-box">
+        <span class="next-lbl">下一只</span>
+        <canvas id="next-cat-canvas" width="48" height="48"></canvas>
+      </div>
+    </div>
+
+    <div class="ctrl-bar">
+      <div class="ctrl-left">
+        <button class="mini-btn gift" id="btn-follow-gift">关注领道具</button>
+        <button class="mini-btn" id="btn-rank">排行榜</button>
+        <button class="mini-btn" id="btn-dex">图鉴</button>
+        <button class="mini-btn" id="btn-cert">证书</button>
+      </div>
+      <div class="ctrl-right">
+        <button class="mini-btn" id="btn-toggle-theme" style="display:none;">樱花窝</button>
+        <button class="mini-btn" id="btn-record">录屏</button>
+        <button class="mini-btn" id="btn-sound">音效</button>
+      </div>
+    </div>
+
+    <div id="stage-wrap">
+      <canvas id="stage"></canvas>
+    </div>
+
+    <div class="bottom-bar">
+      <button class="prop-btn alt" id="btn-shake">晃晃纸箱 <span class="prop-cnt" id="btn-shake-cnt">1</span></button>
+      <button class="prop-btn" id="btn-magic">魔法升阶 <span class="prop-cnt" id="btn-magic-cnt">1</span></button>
+      <button class="prop-btn plain" id="btn-restart">重开</button>
+    </div>
+  </div>
+
+  <!-- 猫猫图鉴弹窗 -->
+  <div class="modal" id="modal-dex">
+    <div class="modal-box">
+      <div class="modal-head">
+        <div class="modal-title">11级软猫进化图鉴</div>
+        <button class="modal-close" data-close="modal-dex">关闭</button>
+      </div>
+      <div class="modal-body">
+        <div id="dex-summary">已进化解锁 1 / 11 级软猫</div>
+        <div id="dex-grid"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 关注领大礼弹窗 -->
+  <div class="modal" id="modal-gift">
+    <div class="modal-box">
+      <div class="modal-head">
+        <div class="modal-title">关注领限定猫窝与道具</div>
+        <button class="modal-close" data-close="modal-gift">关闭</button>
+      </div>
+      <div class="modal-body">
+        <div class="gift-box">
+          <canvas id="gift-king-canvas" width="160" height="160"></canvas>
+          <div style="font-size:16px;font-weight:800;color:#4A2538;margin-top:4px;">限定 · 樱花星猫窝 + 道具翻倍</div>
+          <div class="perk-list">
+            <div class="perk-item">1. 永久解锁「限定樱花星猫窝」粉嫩主题皮肤</div>
+            <div class="perk-item">2. 每局「晃晃纸箱」永久升级为 3 次、「魔法升阶」2 次</div>
+            <div class="perk-item">3. 关注 Alex 游戏百宝箱，更多原创解压小游戏抢先玩</div>
+          </div>
+          <button class="primary-btn" id="btn-claim-follow">关注并免费领取</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 撸猫认证证书弹窗 -->
+  <div class="modal" id="modal-cert">
+    <div class="modal-box">
+      <div class="modal-head">
+        <div class="modal-title" id="cert-title">撸猫认证证书</div>
+        <button class="modal-close" data-close="modal-cert">关闭</button>
+      </div>
+      <div class="modal-body">
+        <canvas id="cert-canvas" width="720" height="980"></canvas>
+        <div class="share-row">
+          <button class="share-btn" id="btn-save-cert">保存证书</button>
+          <button class="share-btn note" id="btn-post-cert">发笔记晒猫</button>
+        </div>
+        <div class="share-tip">晒出你的撸猫认证证书，喊朋友一起合大橘</div>
+        <div class="follow-card" id="cert-follow-card">
+          <div class="follow-card-txt">
+            <div class="follow-card-t">关注 Alex 游戏百宝箱</div>
+            <div class="follow-card-s">解锁樱花猫窝 + 每局道具翻倍，轻松合猫皇</div>
+          </div>
+          <button class="follow-card-btn" id="btn-cert-follow">关注领礼</button>
+        </div>
+        <div class="cert-actions">
+          <button class="primary-btn" id="btn-restart-from-cert">再来一箱</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 排行榜弹窗（支持一键晒排名发笔记） -->
+  <div class="modal" id="modal-rank">
+    <div class="modal-box">
+      <div class="modal-head">
+        <div class="modal-title">全国撸猫排行榜</div>
+        <button class="modal-close" data-close="modal-rank">关闭</button>
+      </div>
+      <div class="modal-body">
+        <div class="rank-tabs">
+          <button class="rank-tab active" id="rank-tab-day">今日榜</button>
+          <button class="rank-tab" id="rank-tab-all">总榜</button>
+        </div>
+        <div class="rank-list" id="rank-list"></div>
+        <div class="rank-me-bar" id="rank-me-bar">我的排名：加载中…</div>
+        <div class="share-row">
+          <button class="share-btn" id="btn-save-rank">保存榜单图</button>
+          <button class="share-btn note" id="btn-post-rank">晒排名发笔记</button>
+        </div>
+        <div class="follow-card" id="rank-follow-card">
+          <div class="follow-card-txt">
+            <div class="follow-card-t">关注 Alex 游戏百宝箱</div>
+            <div class="follow-card-s">领樱花猫窝与双倍道具，冲榜更轻松</div>
+          </div>
+          <button class="follow-card-btn" id="btn-rank-follow">关注领礼</button>
+        </div>
+      </div>
+    </div>
+  </div>
+  <canvas id="rank-export-canvas" width="720" height="980" style="display:none;"></canvas>
+
+  <div id="toast"></div>
+  <div id="follow-bar">
+    <div class="follow-txt">关注 Alex 游戏百宝箱，免费领樱花猫窝与双倍救命道具</div>
+    <button class="follow-go" id="btn-follow-go">关注</button>
+    <button class="follow-close" id="btn-follow-close">稍后</button>
+  </div>
+
+  <script src="./assets/xhs-bridge.js"></script>
+  <script src="./assets/data.js"></script>
+  <script src="./assets/audio.js"></script>
+  <script src="./assets/engine.js"></script>
+  <script src="./assets/renderer.js"></script>
+  <script src="./assets/game.js"></script>
+  <script src="assets/xhs-follow-kit.js"></script>
+</body>
+</html>

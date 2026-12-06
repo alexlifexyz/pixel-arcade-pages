@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>马里奥中国城市巡游</title>
+  <link rel="stylesheet" href="assets/style.css" />
+</head>
+<body>
+  <div id="app">
+    <!-- 全屏 3D 主舞台画布 -->
+    <canvas id="stage-canvas"></canvas>
+
+    <!-- 顶部/底部轻量通透 HUD（竖屏：顶状态卡 + 底5键控制坞；横屏：顶部单行合并；支持一键隐藏） -->
+    <header id="top-hud">
+      <div class="hud-bar">
+        <div class="hud-top-group">
+          <div class="hud-status-card" id="hud-status-card">
+            <div class="hud-status-main">
+              <div class="hud-stats">
+                <span class="hud-stat-item hud-stat-score" id="hud-score">000000</span>
+                <span class="hud-stat-item hud-stat-coins" id="hud-coins">宝 0</span>
+                <span class="hud-stat-item" id="hud-level">1-1</span>
+                <span class="hud-stat-item hud-stat-lives" id="hud-lives">命 3</span>
+              </div>
+              <div class="hud-status-right">
+                <button type="button" class="hud-city-pill" id="btn-city-pill">北京</button>
+                <button type="button" class="hud-hide-pill" id="btn-hud-hide" aria-label="隐藏界面栏">隐</button>
+              </div>
+            </div>
+            <div class="hud-progress-row" id="hud-progress-row" hidden>
+              <div class="hud-track-bar">
+                <div class="hud-track-fill" id="hud-track-fill"></div>
+              </div>
+              <div class="hud-passport-dots" id="hud-passport-dots"></div>
+            </div>
+          </div>
+          <div class="city-picker-bar" id="city-picker-bar" hidden></div>
+        </div>
+
+        <div class="hud-tools-dock" id="hud-tools-dock">
+          <button type="button" class="hud-dock-btn" id="btn-pause">暂停</button>
+          <button type="button" class="hud-dock-btn" id="btn-rank">排行</button>
+          <button type="button" class="hud-dock-btn hud-btn-rec" id="btn-record">录屏</button>
+          <button type="button" class="hud-dock-btn" id="btn-orient">横屏</button>
+          <button type="button" class="hud-dock-btn" id="btn-settings">设置</button>
+        </div>
+      </div>
+      <button type="button" class="hud-reveal-chip" id="btn-hud-reveal" hidden>菜单</button>
+    </header>
+
+    <!-- 全屏 3D 实景标题覆盖层 -->
+    <section id="title-overlay">
+      <div class="title-hero">
+        <div class="title-kicker">CHINA TOUR 3D · 全屏立体版</div>
+        <h1 class="title-main">马里奥 · 中国城市巡游</h1>
+        <div class="title-sub" id="title-city-desc">北京 · 故宫太和殿 · 天坛 · 长城（京胡拉弦 · 堂鼓）</div>
+        <div class="title-cities" id="title-city-grid"></div>
+      </div>
+
+      <div class="title-bottom">
+        <button type="button" class="btn-start-cta" id="btn-start-game">开始巡游</button>
+        <div class="title-quick-links">
+          <button type="button" class="title-sub-btn" id="btn-title-rank">八城四榜排行</button>
+          <button type="button" class="title-sub-btn" id="btn-title-orient">切换横屏</button>
+          <button type="button" class="title-sub-btn" id="btn-title-settings">设置与攻略</button>
+        </div>
+        <div class="title-season-tip">第 2 季城市筹备中：武汉 / 长沙 / 南京 / 青岛…</div>
+        <div class="brand-banner" id="title-brand-card">
+          <div>
+            <div class="brand-banner-title">Alex 游戏百宝箱 · 200+ 经典合集</div>
+            <div class="brand-banner-sub">点右上角「···」收藏合集，进主页畅玩全部作品</div>
+          </div>
+          <span class="brand-banner-btn">查看指引</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- 游玩态底部掌机全屏风透明虚拟操控层（独立绝对定位，支持单手贴右及自由拖拽摆放） -->
+    <div id="touch-controls" hidden>
+      <div class="touch-joystick" id="touch-joystick" aria-label="方向摇杆">
+        <div class="joystick-base">
+          <span class="joy-dir joy-dir-up" id="joy-dir-up"></span>
+          <span class="joy-dir joy-dir-down" id="joy-dir-down"></span>
+          <span class="joy-dir joy-dir-left" id="joy-dir-left"></span>
+          <span class="joy-dir joy-dir-right" id="joy-dir-right"></span>
+        </div>
+        <div class="joystick-knob" id="joystick-knob"></div>
+        <span class="drag-tag">拖动摇杆</span>
+      </div>
+      <div class="touch-ab-cluster" id="touch-ab-cluster">
+        <button type="button" class="touch-round-btn touch-round-b" id="btn-touch-action" aria-label="B键 冲刺与火花">
+          <span class="round-letter">B</span>
+        </button>
+        <button type="button" class="touch-round-btn touch-round-a" id="btn-touch-jump" aria-label="A键 跳跃">
+          <span class="round-letter">A</span>
+        </button>
+        <span class="drag-tag">拖动 B/A</span>
+      </div>
+    </div>
+
+    <!-- 按键自定义位置顶部引导工具条 -->
+    <div id="layout-edit-bar" hidden>
+      <span class="layout-edit-tip" id="layout-edit-tip">按住摇杆或 B/A 拖动到顺手位置</span>
+      <div class="layout-edit-actions">
+        <button type="button" class="layout-edit-btn" id="btn-layout-reset">恢复默认</button>
+        <button type="button" class="layout-edit-btn is-primary" id="btn-layout-done">完成保存</button>
+      </div>
+    </div>
+
+    <!-- 暂停覆盖层 -->
+    <div class="center-overlay" id="pause-overlay" hidden>
+      <div class="overlay-card">
+        <div class="overlay-title">巡游已暂停</div>
+        <div class="overlay-sub" id="pause-city-info">当前站点：北京</div>
+        <button type="button" class="overlay-btn overlay-btn-primary" id="btn-resume-game">继续巡游</button>
+        <button type="button" class="overlay-btn" id="btn-pause-settings">打开设置</button>
+        <button type="button" class="overlay-btn" id="btn-pause-restart">重新开始</button>
+      </div>
+    </div>
+
+    <!-- 结算覆盖层 -->
+    <div class="center-overlay" id="gameover-overlay" hidden>
+      <div class="overlay-card">
+        <div class="overlay-title">本局巡游战绩</div>
+        <div class="over-stats-box">
+          <div class="over-stat-col">
+            <div class="over-stat-lbl">总得分</div>
+            <div class="over-stat-val" id="over-score">0</div>
+          </div>
+          <div class="over-stat-col">
+            <div class="over-stat-lbl">宝物数</div>
+            <div class="over-stat-val" id="over-coins">0</div>
+          </div>
+          <div class="over-stat-col">
+            <div class="over-stat-lbl">打卡城池</div>
+            <div class="over-stat-val" id="over-cities">1/8</div>
+          </div>
+        </div>
+        <button type="button" class="overlay-btn overlay-btn-green" id="btn-free-continue">原地免费续关（保留进度）</button>
+        <div class="overlay-btn-row">
+          <button type="button" class="overlay-btn" id="btn-over-rank">查看四榜</button>
+          <button type="button" class="overlay-btn" id="btn-battle-card">战绩明信片</button>
+        </div>
+        <button type="button" class="overlay-btn overlay-btn-primary" id="btn-restart-game">再来一局</button>
+        <div class="brand-banner" id="over-brand-card">
+          <div>
+            <div class="brand-banner-title">Alex 游戏百宝箱 · 200+ 经典合集</div>
+            <div class="brand-banner-sub">点右上角「···」关注作者主页不迷路</div>
+          </div>
+          <span class="brand-banner-btn">进主页</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- 设置与攻略弹窗 -->
+    <div class="modal" id="set-sheet" hidden>
+      <div class="panel">
+        <div class="panel-h">游戏设置<em class="panel-x" id="btn-close-set">×</em></div>
+
+        <div class="set-row">
+          <span>游玩自动隐栏</span>
+          <button type="button" class="switch" id="sw-autohide"><i></i></button>
+        </div>
+        <div class="set-row">
+          <span>游戏声音</span>
+          <button type="button" class="switch is-on" id="sw-sound"><i></i></button>
+        </div>
+        <div class="set-row">
+          <span>按键震动</span>
+          <button type="button" class="switch is-on" id="sw-vibrate"><i></i></button>
+        </div>
+
+        <div class="set-sec-title">操控模式与按键位置</div>
+        <div class="seg" id="ctrl-mode-seg">
+          <button type="button" data-ctrl="dual" class="is-on">虚拟摇杆 + B/A</button>
+          <button type="button" data-ctrl="autorun">单手自动向前跑</button>
+        </div>
+        <div class="layout-btn-row">
+          <button type="button" class="panel-btn" id="btn-edit-layout">自由调整按键位置</button>
+          <button type="button" class="panel-btn" id="btn-reset-layout">恢复默认位置</button>
+        </div>
+
+        <div class="set-sec-title">通关攻略（默认关闭，随时可关回原版）</div>
+        <div id="cheats-list"></div>
+
+        <div class="set-sec-title">本地存档（3 槽位）</div>
+        <div id="save-slots"></div>
+
+        <button type="button" class="panel-btn" id="btn-open-rank">查看全国四榜 · 晒榜海报</button>
+        <button type="button" class="panel-btn panel-btn-danger" id="btn-reset-game">复位游戏</button>
+      </div>
+    </div>
+
+    <!-- 复位二次确认弹窗 -->
+    <div class="modal" id="reset-confirm-modal" hidden>
+      <div class="panel">
+        <div class="panel-h">确认复位游戏<em class="panel-x" id="btn-close-reset-confirm">×</em></div>
+        <div class="overlay-sub">将返回初始标题界面并清空当前一局未保存进度，确认继续吗？</div>
+        <div class="overlay-btn-row">
+          <button type="button" class="overlay-btn" id="btn-cancel-reset">取消</button>
+          <button type="button" class="overlay-btn overlay-btn-primary" id="btn-confirm-reset">确定复位</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 全国四榜弹窗（高对比深色可读配色） -->
+    <div class="modal" id="modal-leaderboard" hidden>
+      <div class="panel" id="lb-card">
+        <div class="panel-h">八城巡游四榜<em class="panel-x" id="btn-close-leaderboard">×</em></div>
+        <div class="lb-tabs">
+          <button type="button" class="lb-tab active" data-period="day">日榜</button>
+          <button type="button" class="lb-tab" data-period="week">周榜</button>
+          <button type="button" class="lb-tab" data-period="month">月榜</button>
+          <button type="button" class="lb-tab" data-period="all">全年榜</button>
+        </div>
+        <div class="lb-my-bar" id="lb-my-bar">正在同步我的排位...</div>
+        <div class="lb-list" id="lb-list"></div>
+        <div class="lb-actions">
+          <button type="button" id="btn-lb-save">保存晒榜海报</button>
+          <button type="button" class="primary" id="btn-lb-post">发晒榜笔记</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 720x960 战绩明信片预览弹窗 -->
+    <div class="modal" id="card-modal" hidden>
+      <div class="panel">
+        <div class="panel-h">中国巡游战绩明信片<em class="panel-x" id="btn-close-card">×</em></div>
+        <img class="card-preview-img" id="battle-card-preview" alt="巡游战绩明信片" />
+        <div class="lb-actions">
+          <button type="button" id="btn-save-battle-card">保存到相册</button>
+          <button type="button" class="primary" id="btn-post-battle-card">发图文笔记</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 59 秒带音轨录屏预览弹窗 -->
+    <div class="modal" id="video-modal" hidden>
+      <div class="panel">
+        <div class="panel-h">59 秒巡游实况录屏<em class="panel-x" id="btn-close-video">×</em></div>
+        <video class="video-preview" id="video-preview" controls playsinline webkit-playsinline></video>
+        <div class="lb-actions">
+          <button type="button" id="btn-save-video">保存视频</button>
+          <button type="button" class="primary" id="btn-post-video">发视频笔记</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 方案 A+ 主页引导弹窗 -->
+    <div class="modal" id="guide-modal" hidden>
+      <div class="panel">
+        <div class="panel-h">Alex 游戏百宝箱 · 200+ 合集<em class="panel-x" id="btn-close-guide-modal">×</em></div>
+        <div class="cheat-item">
+          <div class="cheat-info">
+            <div class="cheat-name">第一步：点击屏幕右上角「···」</div>
+            <div class="cheat-desc">位于小程序导航栏右上角胶囊处</div>
+          </div>
+        </div>
+        <div class="cheat-item">
+          <div class="cheat-info">
+            <div class="cheat-name">第二步：点作者旁「关注」进主页</div>
+            <div class="cheat-desc">主页已收录 200+ 款经典怀旧与原创 3D 挑战</div>
+          </div>
+        </div>
+        <button type="button" class="overlay-btn overlay-btn-primary" id="btn-ack-guide-modal">我知道了</button>
+      </div>
+    </div>
+
+    <!-- 右上角指向轻提示气泡 -->
+    <div id="mct-guide-tip" hidden>
+      <div class="mct-gt-box">
+        <div class="mct-gt-head">
+          <div class="mct-gt-title" id="mct-guide-title">Alex 游戏百宝箱</div>
+          <button type="button" class="mct-gt-cls" id="btn-guide-close" aria-label="关闭">×</button>
+        </div>
+        <div class="mct-gt-body" id="mct-guide-body"></div>
+        <div class="mct-gt-foot">
+          <button type="button" class="mct-gt-ok" id="btn-guide-ok">我知道了</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="lab-toast"></div>
+    <canvas id="rank-canvas" width="720" height="960" hidden></canvas>
+    <canvas id="battle-card-canvas" width="720" height="960" hidden></canvas>
+  </div>
+
+  <script src="assets/three.min.js"></script>
+  <script src="assets/config.js"></script>
+  <script src="assets/countries.js"></script>
+  <script src="assets/textures3d.js"></script>
+  <script src="assets/models3d.js"></script>
+  <script src="assets/audio.js"></script>
+  <script src="assets/world3d.js"></script>
+  <script src="assets/renderer3d.js"></script>
+  <script src="assets/xhs-bridge.js"></script>
+  <script src="assets/recorder.js"></script>
+  <script src="assets/leaderboard.js"></script>
+  <script src="assets/game.js"></script>
+  <script src="assets/xhs-follow-kit.js"></script>
+</body>
+</html>

@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <title>一笔成曲：墨韵演奏家</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+  <div class="app-shell">
+    <!-- 顶部栏：保留足够安全避让，绝不遮挡小红书右上角原生胶囊 -->
+    <header class="top-bar">
+      <div class="mode-switch">
+        <button type="button" class="mode-btn active" id="btn-mode-master">名帖奏乐</button>
+        <button type="button" class="mode-btn" id="btn-mode-free">自由测字</button>
+      </div>
+      <div class="top-actions">
+        <button type="button" class="pill-btn" id="btn-grid">米字格</button>
+        <button type="button" class="pill-btn" id="btn-sound">声景</button>
+        <button type="button" class="pill-btn accent" id="btn-record">录屏 59s</button>
+      </div>
+    </header>
+
+    <!-- 次级信息与名帖关卡条 -->
+    <section class="sub-header">
+      <div class="sub-title-row">
+        <span class="stage-subtitle" id="stage-subtitle">《多宝塔碑》· 永（颜真卿 · 楷书）</span>
+        <span class="note-hud-pill" id="note-hud-pill">音色：编钟古琴</span>
+      </div>
+      <div class="stage-tip" id="stage-tip">永字八法入门：落笔沉稳，竖画正直，末笔捺出厚重波磔</div>
+      <div class="master-bar-wrap" id="master-bar-wrap">
+        <div class="master-level-bar" id="master-level-bar"></div>
+        <div class="master-bar-tools">
+          <button type="button" class="bar-tool-btn" id="btn-open-library">字库 108+</button>
+          <button type="button" class="bar-tool-btn add-btn" id="btn-open-custom">+ 加字</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 宣纸书写主舞台 -->
+    <main class="stage-wrap">
+      <canvas id="stage-canvas" class="stage-canvas"></canvas>
+    </main>
+
+    <!-- 文房四宝底部操控区 -->
+    <footer class="bottom-dock">
+      <div class="tool-row">
+        <div class="tool-group">
+          <span class="tool-label">乐器</span>
+          <button type="button" class="mini-chip" data-inst="kaishu">楷韵</button>
+          <button type="button" class="mini-chip active" data-inst="xingshu">行云</button>
+          <button type="button" class="mini-chip" data-inst="caoshu">狂草</button>
+        </div>
+        <div class="tool-group">
+          <span class="tool-label">笔毫</span>
+          <button type="button" class="mini-chip active" data-brush="jianhao">兼毫</button>
+          <button type="button" class="mini-chip" data-brush="langhao">狼毫</button>
+          <button type="button" class="mini-chip" data-brush="doubi">斗笔</button>
+        </div>
+        <div class="tool-group ink-group">
+          <button type="button" class="ink-dot active" data-ink="nongmo" aria-label="松烟浓墨"><i class="dot-nongmo"></i></button>
+          <button type="button" class="ink-dot" data-ink="qingmo" aria-label="淡墨微青"><i class="dot-qingmo"></i></button>
+          <button type="button" class="ink-dot" data-ink="zhusha" aria-label="御用朱砂"><i class="dot-zhusha"></i></button>
+        </div>
+      </div>
+
+      <div class="action-row">
+        <button type="button" class="act-btn secondary" id="btn-undo" disabled>退一笔</button>
+        <button type="button" class="act-btn secondary" id="btn-clear">重写</button>
+        <button type="button" class="act-btn secondary" id="btn-replay">回放</button>
+        <button type="button" class="act-btn primary" id="btn-card">墨宝明信片</button>
+        <button type="button" class="act-btn ghost" id="btn-more-tools">合集</button>
+      </div>
+    </footer>
+  </div>
+
+  <!-- 108+ 名帖字库弹窗 -->
+  <div class="modal-mask" id="library-modal">
+    <div class="modal-sheet tall">
+      <div class="modal-head">
+        <span class="res-badge" id="lib-count-label">名帖大字库（108 字）</span>
+        <button type="button" class="close-btn" id="btn-close-library">关闭</button>
+      </div>
+      <div class="lib-search-row">
+        <input type="text" class="lib-input" id="lib-search-input" maxlength="12" placeholder="搜汉字或碑帖名（如 兰亭 / 怀素）">
+        <button type="button" class="lib-rand-btn" id="btn-random-char">随机</button>
+        <button type="button" class="lib-add-btn" id="btn-lib-to-custom">+ 加字</button>
+      </div>
+      <div class="lib-tabs" id="lib-tabs">
+        <button type="button" class="lib-tab active" data-style="all">全部</button>
+        <button type="button" class="lib-tab" data-style="xingshu">行书</button>
+        <button type="button" class="lib-tab" data-style="kaishu">楷书</button>
+        <button type="button" class="lib-tab" data-style="caoshu">狂草</button>
+        <button type="button" class="lib-tab" data-style="shoujin">瘦金</button>
+        <button type="button" class="lib-tab" data-style="custom">自选</button>
+      </div>
+      <div class="lib-grid" id="lib-grid"></div>
+    </div>
+  </div>
+
+  <!-- 玩家自定义加字弹窗 -->
+  <div class="modal-mask" id="custom-char-modal">
+    <div class="modal-sheet compact">
+      <div class="modal-head">
+        <span class="res-badge">添加自选练字</span>
+        <button type="button" class="close-btn" id="btn-close-custom">关闭</button>
+      </div>
+      <div class="custom-body">
+        <p class="res-desc">输入想写的汉字（姓名、心情或座右铭，一次可输入 1 至 6 字），系统会自动生成淡墨字帖并同步谱曲。</p>
+        <input type="text" class="custom-input" id="custom-char-input" maxlength="6" placeholder="例如：静、顺遂、青云">
+        <div class="quick-chars-row" id="quick-chars-row">
+          <button type="button" class="quick-char-pill" data-qchar="静">静</button>
+          <button type="button" class="quick-char-pill" data-qchar="顺">顺</button>
+          <button type="button" class="quick-char-pill" data-qchar="安">安</button>
+          <button type="button" class="quick-char-pill" data-qchar="喜">喜</button>
+          <button type="button" class="quick-char-pill" data-qchar="茶">茶</button>
+          <button type="button" class="quick-char-pill" data-qchar="禅">禅</button>
+        </div>
+        <div class="custom-style-row" id="custom-style-row">
+          <span class="tool-label">字风</span>
+          <button type="button" class="mini-chip active" data-cstyle="xingshu">行书</button>
+          <button type="button" class="mini-chip" data-cstyle="kaishu">楷书</button>
+          <button type="button" class="mini-chip" data-cstyle="caoshu">狂草</button>
+          <button type="button" class="mini-chip" data-cstyle="shoujin">瘦金</button>
+        </div>
+        <button type="button" class="act-btn primary full-w" id="btn-confirm-custom">加入字库并马上书写</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 墨宝明信片与书法人格品鉴弹窗 -->
+  <div class="modal-mask" id="result-modal">
+    <div class="modal-sheet">
+      <div class="modal-head">
+        <span class="res-badge" id="res-badge">书法人格诊断</span>
+        <button type="button" class="close-btn" id="btn-close-result">关闭</button>
+      </div>
+      <div class="card-preview-wrap">
+        <canvas id="card-preview-canvas" class="card-preview-canvas"></canvas>
+      </div>
+      <div class="res-copy">
+        <h3 class="res-title" id="res-title">兰亭微醺派</h3>
+        <p class="res-desc" id="res-desc">起承转合自带松弛感，外柔内刚。</p>
+        <div class="res-metrics" id="res-metrics">笔速 65 | 飞白 40 | 锋芒 60</div>
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="act-btn secondary" id="btn-save-card">保存相册</button>
+        <button type="button" class="act-btn primary" id="btn-post-card">发图文笔记</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 方案 A+ 合规合集名片弹窗 -->
+  <div class="modal-mask" id="collection-modal">
+    <div class="modal-sheet compact">
+      <div class="modal-head">
+        <span class="res-badge">摸鱼解压实验室</span>
+        <button type="button" class="close-btn" id="btn-close-collection">关闭</button>
+      </div>
+      <div class="collection-body">
+        <h3 class="res-title">指尖试墨千遍，不如案头提笔一回</h3>
+        <p class="res-desc">想体验「软糯团子铺」等更多创意解压小工具，可按下方两步进实验室主页：</p>
+        <div class="guide-steps-box">
+          <div class="guide-step-line">1. 点击屏幕右上角「···」菜单按钮</div>
+          <div class="guide-step-line">2. 点击作者头像旁进入主页发现更多作品</div>
+        </div>
+        <button type="button" class="act-btn primary full-w" id="btn-trigger-top-guide">在右上角显示指引气泡</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast-bar" id="toast-bar"></div>
+
+  <script src="assets/config.js"></script>
+  <script src="assets/xhs-bridge.js"></script>
+  <script src="assets/audio.js"></script>
+  <script src="assets/templates.js"></script>
+  <script src="assets/persona.js"></script>
+  <script src="assets/brush.js"></script>
+  <script src="assets/card.js"></script>
+  <script src="assets/recorder.js"></script>
+  <script src="assets/follow-nudge.js"></script>
+  <script src="assets/game.js"></script>
+</body>
+</html>
