@@ -1,0 +1,30 @@
+[
+  {
+    "id": "airman",
+    "label": "空气人 · Air Man 实战",
+    "note": "跳过开场直入战斗现场",
+    "sizeKB": 266.9,
+    "createdAt": "2026-12-06"
+  },
+  {
+    "id": "metalman",
+    "label": "金属人 · Metal Man 实战",
+    "note": "跳过开场直入战斗现场",
+    "sizeKB": 322.6,
+    "createdAt": "2026-12-06"
+  },
+  {
+    "id": "woodman",
+    "label": "木头人 · Wood Man 实战",
+    "note": "跳过开场直入战斗现场",
+    "sizeKB": 333.7,
+    "createdAt": "2026-12-06"
+  },
+  {
+    "id": "quickman",
+    "label": "快人激光关 · Quick Man",
+    "note": "跳过开场直入战斗现场",
+    "sizeKB": 329.3,
+    "createdAt": "2026-12-06"
+  }
+]

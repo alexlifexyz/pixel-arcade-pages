@@ -1,0 +1,23 @@
+[
+  {
+    "id": "stage_1_2",
+    "label": "1-2 地下关",
+    "note": "第1大关第2小节",
+    "sizeKB": 225.9,
+    "createdAt": "2026-12-06"
+  },
+  {
+    "id": "stage_2_1",
+    "label": "2-1 木人森林",
+    "note": "WOOD MAN 主题关卡",
+    "sizeKB": 226.1,
+    "createdAt": "2026-12-06"
+  },
+  {
+    "id": "stage_4_1",
+    "label": "4-1 高能关卡",
+    "note": "第4大关起点",
+    "sizeKB": 226.1,
+    "createdAt": "2026-12-06"
+  }
+]

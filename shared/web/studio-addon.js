@@ -439,36 +439,98 @@
     var grid = document.getElementById('stage-warp-grid');
     var titleEl = document.getElementById('stage-warp-title');
     var gm = getGame();
+    var core = getCore();
     var cfg = gm && root.STUDIO_WARPS && root.STUDIO_WARPS[gm.id];
+    var cheatsList = (core && typeof core.getCheats === 'function') ? (core.getCheats() || []) : [];
+    var actionItems = cheatsList.filter(function (it) { return it && it.type === 'action'; });
+    var toggleItems = cheatsList.filter(function (it) { return it && (!it.type || it.type === 'toggle'); });
+
     if (!box || !grid) return;
-    if (!cfg) {
+    if (!cfg && !actionItems.length && !toggleItems.length) {
       box.hidden = true;
       return;
     }
     box.hidden = false;
-    if (titleEl) titleEl.textContent = cfg.title;
-    grid.innerHTML = '';
-    for (var i = 0; i < cfg.buttons.length; i++) {
-      (function (b) {
-        var btn = document.createElement('button');
-        btn.type = 'button';
-        btn.className = 'stage-warp-btn';
-        btn.textContent = b.label;
-        btn.addEventListener('click', function () {
-          var win = getFrameWin();
-          if (!win) { toast('游戏未就绪', 'error'); return; }
-          var res = b.run(win);
-          if (res && res.ok) {
-            lastStageLabel = b.label;
-            closeSaveModal();
-            toast(res.msg, 'success');
-          } else {
-            toast((res && res.msg) || '请先进入关卡后再跳关', 'error');
-          }
-        });
-        grid.appendChild(btn);
-      })(cfg.buttons[i]);
+    if (titleEl) {
+      titleEl.textContent = cfg ? cfg.title : ((gm ? gm.title : '') + ' · 快捷跳关与辅助');
     }
+    grid.innerHTML = '';
+
+    if (cfg && Array.isArray(cfg.buttons)) {
+      for (var i = 0; i < cfg.buttons.length; i++) {
+        (function (b) {
+          var btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'stage-warp-btn';
+          btn.textContent = b.label;
+          btn.addEventListener('click', function () {
+            var win = getFrameWin();
+            if (!win) { toast('游戏未就绪', 'error'); return; }
+            var res = b.run(win);
+            if (res && res.ok) {
+              lastStageLabel = b.label;
+              closeSaveModal();
+              toast(res.msg, 'success');
+            } else {
+              toast((res && res.msg) || '请先进入关卡后再跳关', 'error');
+            }
+          });
+          grid.appendChild(btn);
+        })(cfg.buttons[i]);
+      }
+    }
+
+    actionItems.forEach(function (it) {
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'stage-warp-btn';
+      btn.textContent = it.btnText || it.name;
+      btn.title = it.desc || it.name || '';
+      btn.addEventListener('click', function () {
+        if (!core || typeof core.setCheat !== 'function') return;
+        var res = false;
+        try { res = core.setCheat(it.id, true); } catch (_) { res = false; }
+        if (res && typeof res === 'object') {
+          if (res.ok === false) {
+            toast(res.msg || it.failText || '请先进入关卡后再操作', 'error');
+            return;
+          }
+          if (res.close !== false) closeSaveModal();
+          toast(res.msg || it.okText || ('已执行：' + (it.btnText || it.name)), 'success');
+          return;
+        }
+        if (res === false) {
+          toast(it.failText || '请先进入关卡后再操作', 'error');
+          return;
+        }
+        closeSaveModal();
+        toast(it.okText || ('已执行：' + (it.btnText || it.name)), 'success');
+      });
+      grid.appendChild(btn);
+    });
+
+    toggleItems.forEach(function (it) {
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      var isOn = !!it.active;
+      btn.className = 'save-action-btn' + (isOn ? ' active' : '');
+      btn.style.height = '28px';
+      btn.style.borderColor = isOn ? 'rgba(16, 185, 129, 0.65)' : '';
+      btn.style.color = isOn ? '#34d399' : '';
+      btn.textContent = (isOn ? '已开: ' : '') + it.name;
+      btn.title = it.desc || '';
+      btn.addEventListener('click', function () {
+        if (!core || typeof core.setCheat !== 'function') return;
+        isOn = !isOn;
+        try { core.setCheat(it.id, isOn); } catch (_) {}
+        it.active = isOn;
+        btn.textContent = (isOn ? '已开: ' : '') + it.name;
+        btn.style.borderColor = isOn ? 'rgba(16, 185, 129, 0.65)' : '';
+        btn.style.color = isOn ? '#34d399' : '';
+        toast((isOn ? '已开启：' : '已关闭：') + it.name, isOn ? 'success' : undefined);
+      });
+      grid.appendChild(btn);
+    });
   }
 
   function renderStageList() {
