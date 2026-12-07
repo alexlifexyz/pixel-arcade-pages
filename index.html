@@ -57,10 +57,13 @@
   nav a:hover { color: var(--text); background: rgba(255,255,255,.06); }
   nav a.nav-2p { color: var(--green-bright); background: rgba(16,185,129,.1); border: 1px solid rgba(16,185,129,.25); }
   nav a.nav-2p:hover { background: rgba(16,185,129,.18); }
+  nav a.nav-stage { color: var(--gold); background: rgba(240,193,75,.1); border: 1px solid rgba(240,193,75,.28); }
+  nav a.nav-stage:hover { background: rgba(240,193,75,.18); }
   .hdr-r { margin-left: auto; display: flex; gap: 8px; align-items: center; }
   .pill { display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 12px; border-radius: 99px; border: 1px solid var(--line); background: rgba(255,255,255,.04); font-size: 12px; font-weight: 700; }
   .pill.star { color: var(--gold); border-color: rgba(240,193,75,.3); background: rgba(240,193,75,.07); }
   .pill.mp { color: var(--green-bright); border-color: rgba(16,185,129,.35); background: rgba(16,185,129,.1); cursor: pointer; }
+  .pill.stage { color: #ffe08a; border-color: rgba(240,193,75,.45); background: rgba(240,193,75,.13); cursor: pointer; }
   .pill svg { width: 15px; height: 15px; }
 
   /* ---------- hero ---------- */
@@ -93,6 +96,8 @@
   .btn.primary { background: linear-gradient(135deg, #ffe08a, #f0c14b); color: #161006; border: 0; box-shadow: 0 10px 28px rgba(240,193,75,.24); }
   .btn.netplay { background: linear-gradient(135deg, rgba(16,185,129,.22), rgba(6,182,212,.18)); color: #ecfdf5; border-color: rgba(52,211,153,.45); box-shadow: 0 10px 28px rgba(16,185,129,.15); }
   .btn.netplay:hover { border-color: var(--green-bright); background: linear-gradient(135deg, rgba(16,185,129,.32), rgba(6,182,212,.26)); }
+  .btn.stage { background: linear-gradient(135deg, rgba(240,193,75,.2), rgba(251,146,60,.16)); color: #fef3c7; border-color: rgba(240,193,75,.48); box-shadow: 0 10px 28px rgba(240,193,75,.14); }
+  .btn.stage:hover { border-color: var(--gold); background: linear-gradient(135deg, rgba(240,193,75,.3), rgba(251,146,60,.24)); }
   .btn svg { width: 16px; height: 16px; }
   .stats { display: flex; gap: 28px; margin-top: 32px; flex-wrap: wrap; padding-top: 22px; border-top: 1px solid rgba(255,255,255,.07); }
   .stats div b { display: block; font-family: var(--mono); font-weight: 800; font-size: 30px; line-height: 1.1; color: var(--text); }
@@ -127,9 +132,12 @@
   .quick-grid a .name { font-size: 12px; color: var(--text); font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .quick-grid a .en { font-family: var(--mono); font-size: 10px; color: var(--c); }
 
-  /* 通用 2P 联机角标（置于封面底部安全区，绝不遮挡封面顶部游戏标题） */
-  .badge-2p {
+  /* 通用底部安全区角标（置于封面底部安全区，绝不遮挡封面顶部游戏标题） */
+  .badge-stack {
     position: absolute; bottom: 8px; right: 8px; z-index: 3;
+    display: flex; gap: 4px; flex-wrap: wrap; justify-content: flex-end; max-width: calc(100% - 76px);
+  }
+  .badge-2p {
     display: inline-flex; align-items: center; gap: 4px;
     padding: 2px 8px; border-radius: 99px;
     background: rgba(6, 24, 18, .9);
@@ -138,7 +146,17 @@
     backdrop-filter: blur(6px); box-shadow: 0 4px 12px rgba(0,0,0,.55);
   }
   .badge-2p i { width: 5px; height: 5px; border-radius: 50%; background: #34d399; box-shadow: 0 0 6px #34d399; }
-  .feat .badge-2p { top: 10px; bottom: auto; right: 10px; }
+  .badge-stage {
+    display: inline-flex; align-items: center; gap: 4px;
+    padding: 2px 8px; border-radius: 99px;
+    background: rgba(34, 22, 6, .92);
+    border: 1px solid rgba(240, 193, 75, .75);
+    color: #ffe08a; font-size: 10px; font-weight: 800; letter-spacing: .03em;
+    backdrop-filter: blur(6px); box-shadow: 0 4px 12px rgba(0,0,0,.55);
+  }
+  .badge-stage i { width: 5px; height: 5px; border-radius: 50%; background: #f0c14b; box-shadow: 0 0 6px #f0c14b; }
+  .feat .badge-stack { top: 10px; bottom: auto; right: 10px; max-width: calc(100% - 82px); }
+  .quick-grid a .q-thumb .badge-stack { bottom: 6px; right: 6px; max-width: calc(100% - 12px); }
 
   /* ---------- sections ---------- */
   section.block { padding: 52px 0 8px; }
@@ -176,6 +194,10 @@
   .chips button.chip-2p i { width: 6px; height: 6px; border-radius: 50%; background: var(--green-bright); box-shadow: 0 0 6px var(--green-bright); }
   .chips button.chip-2p.on { background: linear-gradient(135deg, #10b981, #059669); border-color: #34d399; color: #fff; box-shadow: 0 4px 18px rgba(16,185,129,.35); }
   .chips button.chip-2p.on i { background: #fff; box-shadow: none; }
+  .chips button.chip-stage { border-color: rgba(240,193,75,.5); color: #ffe08a; background: rgba(240,193,75,.1); }
+  .chips button.chip-stage i { width: 6px; height: 6px; border-radius: 50%; background: var(--gold); box-shadow: 0 0 6px var(--gold); }
+  .chips button.chip-stage.on { background: linear-gradient(135deg, #ffe08a, #f0c14b); border-color: #ffe08a; color: #161006; box-shadow: 0 4px 18px rgba(240,193,75,.35); }
+  .chips button.chip-stage.on i { background: #161006; box-shadow: none; }
   .chips button span { opacity: .68; margin-left: 2px; font-family: var(--mono); font-size: 11px; font-weight: 600; }
   .search { margin-left: auto; position: relative; }
   .search input { height: 38px; width: 230px; border-radius: 12px; border: 1px solid var(--line); background: rgba(0,0,0,.35); color: var(--text); padding: 0 12px 0 34px; font-size: 13px; outline: none; font-family: inherit; }
@@ -190,8 +212,9 @@
   .card .badge { position: absolute; bottom: 8px; left: 8px; z-index: 2; font-size: 10px; font-weight: 900; padding: 2px 7px; border-radius: 99px; background: var(--c); color: #120c06; box-shadow: 0 4px 10px rgba(0,0,0,.45); }
   .card .body { padding: 10px 12px 12px; }
   .card h4 { font-size: 14px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .card .pitch { font-size: 11px; color: var(--sub); margin: 4px 0 0; line-height: 1.45; display: flex; justify-content: space-between; align-items: center; }
+  .card .pitch { font-size: 11px; color: var(--sub); margin: 4px 0 0; line-height: 1.45; display: flex; justify-content: space-between; align-items: center; gap: 6px; }
   .card .pitch .mp-tag { color: var(--green-bright); font-weight: 700; }
+  .card .pitch .stage-tag { color: var(--gold); font-weight: 700; }
   .none { color: var(--sub); padding: 48px 0; text-align: center; grid-column: 1/-1; font-size: 14px; }
 
   /* 玩法说明四宫格 */
@@ -238,6 +261,8 @@
     .search input { width: 100%; }
     .rail { grid-auto-columns: 168px; }
     .hdr-r .pill.mute span { display: none; }
+    .hdr-r .pill.star, .logo span.pix { display: none; }
+    .hdr-r .pill { padding: 0 9px; font-size: 11px; height: 32px; }
     .keys { grid-template-columns: 1fr; }
   }
   @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
@@ -251,10 +276,12 @@
     <nav>
       <a href="#featured">精选</a>
       <a href="#library" id="navAll">全部游戏</a>
+      <a href="#library" class="nav-stage" id="navStage">可直达选关</a>
       <a href="#library" class="nav-2p" id="navNetplay">双人联机</a>
       <a href="#how">怎么玩</a>
     </nav>
     <div class="hdr-r">
+      <button class="pill stage" id="hdrStageBtn" type="button" title="查看所有支持官方秒切或实时跳关的游戏">选关 <span id="stagePill">0</span></button>
       <button class="pill mp" id="hdrMpBtn" type="button" title="查看所有支持双人扫码联机的游戏">2P 联机 <span id="mpPill">41</span></button>
       <span class="pill star" title="游戏总数"><svg viewBox="0 0 20 20"><path fill="currentColor" d="M10 1.5l2.6 5.5 6 .8-4.4 4.1 1.1 6-5.3-2.9-5.3 2.9 1.1-6L1.4 7.8l6-.8z"/></svg><span id="gamePill">238</span></span>
       <button class="pill mute" id="mute" type="button"></button>
@@ -274,6 +301,10 @@
           <svg viewBox="0 0 16 16" fill="currentColor"><path d="M4 2.5v11l9-5.5z"/></svg>
           <span id="ctaText">立即开玩</span>
         </a>
+        <button class="btn stage" id="ctaStage" type="button">
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2.5 4h11M2.5 8h7.5M2.5 12h5.5"/><path d="M11 10.5l2.5 1.5-2.5 1.5v-3z" fill="currentColor" stroke="none"/></svg>
+          <span>可直达选关 (<b id="ctaStageCount">0</b>)</span>
+        </button>
         <button class="btn netplay" id="ctaNetplay" type="button">
           <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="5.5" cy="5.5" r="2.5"/><circle cx="11" cy="6" r="2"/><path d="M1.5 13.5c0-2.2 1.8-3.8 4-3.8s4 1.6 4 3.8M9.5 13.5c.2-1.6 1.4-2.8 3-2.8 1.2 0 2 .6 2.5 1.6"/></svg>
           <span>双人联机专区 (<b id="ctaMpCount">41</b>)</span>
@@ -354,6 +385,7 @@
 
 <script src="shared/web/vendor/three.min.js"></script>
 <script src="shared/web/games.js"></script>
+<script src="shared/web/stage-warps.js"></script>
 <script>
 (function () {
   "use strict";
@@ -375,6 +407,35 @@
   };
   function isMultiplayer(g) {
     return !!(g && (g.multiplayer || MP_SET[g.id]));
+  }
+  var BUILTIN_STAGE_SET = { "ultimate-spiderman-gba": 1, "mario-secret-nes": 1 };
+  var STAGE_PRESETS = {};
+  function hasStageWarp(g) {
+    return !!(g && window.STUDIO_WARPS && window.STUDIO_WARPS[g.id]);
+  }
+  function presetCountOf(g) {
+    return g && STAGE_PRESETS[g.id] ? STAGE_PRESETS[g.id] : 0;
+  }
+  function isStageReady(g) {
+    return !!(g && (presetCountOf(g) > 0 || hasStageWarp(g) || BUILTIN_STAGE_SET[g.id]));
+  }
+  function stageBadgeText(g) {
+    var cnt = presetCountOf(g);
+    if (cnt > 1) return cnt + "关秒切";
+    if (cnt === 1) return "秒切实战";
+    if (hasStageWarp(g)) return "实时跳关";
+    if (g && BUILTIN_STAGE_SET[g.id]) return "自带选关";
+    return "";
+  }
+  function renderBadgesHtml(g, isShort) {
+    var parts = [];
+    if (isStageReady(g)) {
+      parts.push('<span class="badge-stage"><i></i>' + (isShort ? "选关" : stageBadgeText(g)) + '</span>');
+    }
+    if (isMultiplayer(g)) {
+      parts.push('<span class="badge-2p"><i></i>' + (isShort ? "2P" : "2P 联机") + '</span>');
+    }
+    return parts.length ? '<div class="badge-stack">' + parts.join("") + '</div>' : "";
   }
 
   function family(g) {
@@ -434,9 +495,8 @@
   }
   $("quickGrid").innerHTML = quickGames.map(function (g) {
     var fam = family(g);
-    var mpBadge = isMultiplayer(g) ? '<span class="badge-2p"><i></i>2P</span>' : '';
     return '<a href="' + playUrl(g.id) + '" data-go="' + g.id + '" style="--c:' + (FCOLOR[fam] || "#a79f93") + '">' +
-      '<div class="q-thumb">' + mpBadge + '<img loading="lazy" src="' + coverOf(g) + '" alt="' + esc(g.title) + '"></div>' +
+      '<div class="q-thumb">' + renderBadgesHtml(g, true) + '<img loading="lazy" src="' + coverOf(g) + '" alt="' + esc(g.title) + '"></div>' +
       '<div class="q-body"><span class="name">' + esc(g.title) + '</span>' +
       '<span class="en">' + fam + '</span></div></a>';
   }).join("");
@@ -448,34 +508,46 @@
     var fextra = GAMES.filter(function (g) { return featuredIds.indexOf(g.id) < 0; });
     while (FEAT.length < 12 && fextra.length) FEAT.push(fextra.shift());
   }
-  $("rail").innerHTML = FEAT.map(function (g) {
-    var fam = family(g);
-    var mp = isMultiplayer(g);
-    var mpBadge = mp ? '<span class="badge-2p"><i></i>2P 联机</span>' : '';
-    return '<a class="feat" href="' + playUrl(g.id) + '" data-go="' + g.id + '" style="--c:' + (FCOLOR[fam] || "#a79f93") + '">' +
-      '<div class="thumb"><span class="badge">' + fam + '</span>' + mpBadge +
-      '<img loading="lazy" src="' + coverOf(g) + '" alt="' + esc(g.title) + '"></div>' +
-      '<div class="info"><h3>' + esc(g.title) + '</h3>' +
-      '<div class="en">' + fam + '</div>' +
-        '<p>' + esc(mp ? '支持电脑1P+手机扫码2P双人联机' : (g.pitch || '浏览器即点即玩')) + '</p>' +
-        '<div class="meta"><span>' + (mp ? '双人同屏联机' : '单人闯关') + '</span><span style="color:' + (FCOLOR[fam] || "") + '">START</span></div></div></a>';
-  }).join("");
+  function renderFeatRail() {
+    $("rail").innerHTML = FEAT.map(function (g) {
+      var fam = family(g);
+      var mp = isMultiplayer(g);
+      var stg = isStageReady(g);
+      return '<a class="feat" href="' + playUrl(g.id) + '" data-go="' + g.id + '" style="--c:' + (FCOLOR[fam] || "#a79f93") + '">' +
+        '<div class="thumb"><span class="badge">' + fam + '</span>' + renderBadgesHtml(g, false) +
+        '<img loading="lazy" src="' + coverOf(g) + '" alt="' + esc(g.title) + '"></div>' +
+        '<div class="info"><h3>' + esc(g.title) + '</h3>' +
+        '<div class="en">' + fam + '</div>' +
+          '<p>' + esc(stg ? '已配「' + stageBadgeText(g) + '」，进游戏点选关直接录后续关卡' : (mp ? '支持电脑1P+手机扫码2P双人联机' : (g.pitch || '浏览器即点即玩'))) + '</p>' +
+          '<div class="meta"><span>' + (stg ? '已配选关' : (mp ? '双人同屏联机' : '单人闯关')) + '</span><span style="color:' + (FCOLOR[fam] || "") + '">START</span></div></div></a>';
+    }).join("");
+  }
+  renderFeatRail();
 
-  // 游戏库筛选（新增「双人联机」专属筛选 Tag）
+  // 游戏库筛选（新增「可直达选关」与「双人联机」专属筛选 Tag）
   var cat = "全部", kw = "";
   var counts = {};
   GAMES.forEach(function (g) { var f = family(g); counts[f] = (counts[f] || 0) + 1; });
+  counts["可直达选关"] = GAMES.filter(isStageReady).length;
   counts["双人联机"] = mpTotal;
-  var order = ["全部", "双人联机", "FC / NES", "CPS1", "GBA", "SFC", "MD", "NeoGeo", "GBC", "NGPC", "GB", "其他"];
+  var order = ["全部", "可直达选关", "双人联机", "FC / NES", "CPS1", "GBA", "SFC", "MD", "NeoGeo", "GBC", "NGPC", "GB", "其他"];
+
+  function updateStageCounters() {
+    var stTotal = GAMES.filter(isStageReady).length;
+    counts["可直达选关"] = stTotal;
+    if ($("stagePill")) $("stagePill").textContent = stTotal;
+    if ($("ctaStageCount")) $("ctaStageCount").textContent = stTotal;
+  }
 
   function renderChips() {
     $("chips").innerHTML = order.map(function (f) {
       var n = f === "全部" ? GAMES.length : (counts[f] || 0);
       if (f !== "全部" && !n) return "";
       var cls = [];
+      if (f === "可直达选关") cls.push("chip-stage");
       if (f === "双人联机") cls.push("chip-2p");
       if (f === cat) cls.push("on");
-      var dot = f === "双人联机" ? "<i></i>" : "";
+      var dot = (f === "双人联机" || f === "可直达选关") ? "<i></i>" : "";
       return '<button type="button" data-c="' + f + '" class="' + cls.join(" ") + '">' + dot + f + '<span>' + n + '</span></button>';
     }).join("");
   }
@@ -493,6 +565,9 @@
     var b = e.target.closest("button"); if (!b) return;
     selectCategory(b.dataset.c, false);
   });
+  $("ctaStage").addEventListener("click", function () { selectCategory("可直达选关", true); });
+  $("hdrStageBtn").addEventListener("click", function () { selectCategory("可直达选关", true); });
+  $("navStage").addEventListener("click", function (e) { e.preventDefault(); selectCategory("可直达选关", true); });
   $("ctaNetplay").addEventListener("click", function () { selectCategory("双人联机", true); });
   $("hdrMpBtn").addEventListener("click", function () { selectCategory("双人联机", true); });
   $("navNetplay").addEventListener("click", function (e) { e.preventDefault(); selectCategory("双人联机", true); });
@@ -501,7 +576,9 @@
   function paintLib() {
     var k = kw.trim().toLowerCase();
     var shown = GAMES.filter(function (g) {
-      if (cat === "双人联机") {
+      if (cat === "可直达选关") {
+        if (!isStageReady(g)) return false;
+      } else if (cat === "双人联机") {
         if (!isMultiplayer(g)) return false;
       } else if (cat !== "全部" && family(g) !== cat) {
         return false;
@@ -509,25 +586,54 @@
       if (k && (g.title || "").toLowerCase().indexOf(k) < 0 && (g.id || "").toLowerCase().indexOf(k) < 0 && (g.desc || "").toLowerCase().indexOf(k) < 0) return false;
       return true;
     });
-    $("libCount").textContent = (cat === "双人联机" ? "支持双人扫码联机 · 共 " : "当前显示 · 共 ") + shown.length + " 款";
+    $("libCount").textContent = (cat === "可直达选关" ? "已配官方秒切 / 实时跳关 / 自带选关 · 共 " : (cat === "双人联机" ? "支持双人扫码联机 · 共 " : "当前显示 · 共 ")) + shown.length + " 款";
     $("grid").innerHTML = shown.length ? shown.map(function (g) {
       var fam = family(g);
       var mp = isMultiplayer(g);
-      var mpBadge = mp ? '<span class="badge-2p"><i></i>2P 联机</span>' : '';
+      var stg = isStageReady(g);
+      var rightTag = stg
+        ? '<span class="stage-tag">' + stageBadgeText(g) + '</span>'
+        : (mp ? '<span class="mp-tag">支持2P联机</span>' : '<span>单人经典</span>');
       return '<a class="card" href="' + playUrl(g.id) + '" data-go="' + g.id + '" style="--c:' + (FCOLOR[fam] || "#a79f93") + '">' +
-        '<div class="thumb"><span class="badge">' + fam + '</span>' + mpBadge +
+        '<div class="thumb"><span class="badge">' + fam + '</span>' + renderBadgesHtml(g, false) +
         '<img loading="lazy" src="' + coverOf(g) + '" alt="' + esc(g.title) + '"></div>' +
         '<div class="body"><h4>' + esc(g.title) + '</h4>' +
-        '<div class="pitch"><span>' + fam + '</span>' + (mp ? '<span class="mp-tag">支持2P联机</span>' : '<span>单人经典</span>') + '</div></div></a>';
+        '<div class="pitch"><span>' + fam + '</span>' + rightTag + '</div></div></a>';
     }).join("") : '<div class="none">没有找到匹配的游戏，换个关键词试试。</div>';
   }
 
   var urlParams = new URLSearchParams(window.location.search);
-  if (urlParams.get("filter") === "2p" || window.location.hash === "#netplay") {
+  if (urlParams.get("filter") === "stage" || window.location.hash === "#stage") {
+    cat = "可直达选关";
+  } else if (urlParams.get("filter") === "2p" || window.location.hash === "#netplay") {
     cat = "双人联机";
   }
+  updateStageCounters();
   renderChips();
   paintLib();
+
+  fetch("handheld-studio/static-data/manifest.json")
+    .then(function (r) { return r.ok ? r.json() : null; })
+    .then(function (d) {
+      if (!d || !Array.isArray(d.games)) return;
+      d.games.forEach(function (item) {
+        if (item && item.id && Array.isArray(item.presets) && item.presets.length) {
+          STAGE_PRESETS[item.id] = item.presets.length;
+        }
+      });
+      updateStageCounters();
+      renderChips();
+      paintLib();
+      renderFeatRail();
+      $("quickGrid").innerHTML = quickGames.map(function (g) {
+        var fam = family(g);
+        return '<a href="' + playUrl(g.id) + '" data-go="' + g.id + '" style="--c:' + (FCOLOR[fam] || "#a79f93") + '">' +
+          '<div class="q-thumb">' + renderBadgesHtml(g, true) + '<img loading="lazy" src="' + coverOf(g) + '" alt="' + esc(g.title) + '"></div>' +
+          '<div class="q-body"><span class="name">' + esc(g.title) + '</span>' +
+          '<span class="en">' + fam + '</span></div></a>';
+      }).join("");
+    })
+    .catch(function () {});
 
   // 搜索
   var q = $("q");
