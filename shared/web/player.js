@@ -57,6 +57,10 @@
   var tracker = null;
   var gamepad = null;
   var fullRafId = null;
+  var fullCtx = null;
+  var fullLoopActive = false;
+  var fullWatchdogTimer = null;
+  var lastCoreTickAt = 0;
   var deckGamepadTimer = null;
   var frameDraws = 0;
   var pollTicks = 0;
@@ -214,7 +218,25 @@
   stage.addEventListener('pointerdown', function () { if (mode !== 'deck') focusGame(); });
   window.addEventListener('blur', function () { if (bridge) bridge.releaseAll(); });
 
-  // 4. 纯画面与触控手柄渲染：只 drawImage(source())，不自己 tick
+  function getFullCtx() {
+    if (fullCtx) return fullCtx;
+    if (!fullCanvas) return null;
+    try {
+      fullCtx = fullCanvas.getContext('2d', { colorSpace: 'srgb' }) || fullCanvas.getContext('2d');
+    } catch (_) {
+      fullCtx = fullCanvas.getContext('2d');
+    }
+    return fullCtx;
+  }
+
+  function pollFullGamepad() {
+    if (!gamepad) return;
+    var s = gamepad.poll();
+    if (s && s.active > 0) ensureAudioActive();
+    if (++pollTicks % 30 === 0) updateGamepadStatus();
+  }
+
+  // 4. 纯画面与触控手柄渲染：同步挂接在 iframe 单一 rAF 的 core.tick() 之后 drawImage(source())，锁定 srgb 杜绝 iOS 双 rAF 频闪
   function drawFrame() {
     if (!coreRef || typeof coreRef.source !== 'function') return;
     var src = null;
@@ -265,14 +287,14 @@
     if (fullActions) {
       fullActions.classList.toggle('outside', (W - w) / 2 >= 90);
     }
-    var ctx = fullCanvas.getContext('2d');
+    var ctx = getFullCtx();
+    if (!ctx) return;
     ctx.imageSmoothingEnabled = false;
-    ctx.clearRect(0, 0, w, h);
     ctx.drawImage(src, 0, 0, w, h);
     frameDraws++;
     if (frameDraws === 1) {
       document.documentElement.setAttribute('data-full-draws', 'started');
-      addDiag('full-draw-started  纯画面 rAF 已开始绘制（帧推进仍由 iframe 内 shell.js 负责）');
+      addDiag('full-draw-started  纯画面单 rAF 同步绘制已启动（sRGB 锁定）');
     }
   }
   function stopDeckGamepadLoop() {
@@ -286,31 +308,35 @@
     if (!gamepad) return;
     deckGamepadTimer = window.setInterval(function () {
       if (!gamepad || mode !== 'deck') return;
-      var s = gamepad.poll();
-      if (s && s.active > 0) ensureAudioActive();
-      if (++pollTicks % 30 === 0) updateGamepadStatus();
+      pollFullGamepad();
     }, 16);
   }
   function startFullLoop() {
     stopDeckGamepadLoop();
     if (fullRafId != null) window.cancelAnimationFrame(fullRafId);
     fullRafId = null;
-    drawFrame();
-    function loop() {
-      fullRafId = window.requestAnimationFrame(loop);
-      // 严禁在此处调用 coreRef.tick()！帧推进完全由 iframe 内 shell.js 统一负责
-      drawFrame();
-      if (gamepad) {
-        var s = gamepad.poll();
-        if (s && s.active > 0) ensureAudioActive();
-        if (++pollTicks % 30 === 0) updateGamepadStatus();
-      }
+    if (fullWatchdogTimer != null) {
+      window.clearInterval(fullWatchdogTimer);
+      fullWatchdogTimer = null;
     }
-    fullRafId = window.requestAnimationFrame(loop);
+    fullLoopActive = true;
+    drawFrame();
+    fullWatchdogTimer = window.setInterval(function () {
+      if (!fullLoopActive || mode === 'deck') return;
+      if (Date.now() - lastCoreTickAt > 180) {
+        drawFrame();
+        pollFullGamepad();
+      }
+    }, 120);
   }
   function stopFullLoop() {
+    fullLoopActive = false;
     if (fullRafId != null) window.cancelAnimationFrame(fullRafId);
     fullRafId = null;
+    if (fullWatchdogTimer != null) {
+      window.clearInterval(fullWatchdogTimer);
+      fullWatchdogTimer = null;
+    }
   }
 
   // 5. 全屏角上两颗功能键：家用机【选择】【开始】，街机【投币】【开始】
@@ -927,7 +953,7 @@
       return {
         mode: mode,
         coreReady: !!coreRef,
-        rafActive: fullRafId != null ? 1 : 0,
+        rafActive: fullLoopActive ? 1 : 0,
         frameDraws: frameDraws,
         bridgeHeld: bridge ? bridge.held() : [],
         trackerActive: tracker ? tracker.active() : 0,
@@ -954,6 +980,19 @@
 
   function onBridgeReady(core) {
     coreRef = core;
+    if (typeof core.tick === 'function' && !core.__wpTickHooked) {
+      var origCoreTick = core.tick;
+      core.__wpTickHooked = true;
+      core.tick = function () {
+        var res = origCoreTick.apply(this, arguments);
+        lastCoreTickAt = Date.now();
+        if (fullLoopActive && (mode === 'full' || mode === 'virtual')) {
+          drawFrame();
+          pollFullGamepad();
+        }
+        return res;
+      };
+    }
     document.documentElement.setAttribute('data-bridge', 'ready');
     setStatus('bridge-ready', 'ready');
 

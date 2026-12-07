@@ -763,7 +763,7 @@
         vWrap.hidden = false;
         if (vPill) vPill.textContent = (blob.size / 1024 / 1024).toFixed(2) + ' MB · ' + activeVideoName.split('.').pop().toUpperCase();
         if (shareBtn) {
-          var vFile = new File([blob], activeCardName || activeVideoName, { type: blob.type || 'video/mp4' });
+          var vFile = new File([blob], activeVideoName, { type: blob.type || 'video/mp4' });
           shareBtn.hidden = !canSystemShareFile(vFile);
         }
         if (subEl) subEl.textContent = '先试看下方录好的画面与声音，满意后存相册并复制标题正文去小红书发布';
