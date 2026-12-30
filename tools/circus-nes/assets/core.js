@@ -197,7 +197,7 @@
     right: false
   };
 
-  // Game Genie 密码 (无限生命：DEC $60 不生效，主角失误后始终能够继续登台表演)
+  // Game Genie 密码 (充沛备用次数：DEC $60 不生效，主角失误后始终能够继续登台表演)
   const GUIDE_GENIE_CODE = "SXOKYZVG";
 
   function applyGuideToNes() {

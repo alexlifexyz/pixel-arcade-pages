@@ -23,6 +23,7 @@
   let speedMultiplier = 1;
   let lastTime = 0;
   let accumulator = 0;
+  let emaFrameMs = 4.0;
   const FRAME_MS = 1000 / 60;
 
   // 按键防漏保底计数器 (确保真机轻点也能维持 8 帧被 NES CPU 完整采样)
@@ -32,7 +33,45 @@
   let bHoldFrames = 0;
   let aHoldFrames = 0;
 
-  // 特权金手指状态 (开机读取持久化记忆)
+  // 扩展键「必杀」宏：左右朝向自适应（面朝右 ↓↘→+拳，面朝左 ↓↙←+拳）
+  const SUPER_SEQ = [
+    { down: 1 }, { down: 1 }, { down: 1 },
+    { down: 1, fwd: 1 }, { down: 1, fwd: 1 }, { down: 1, fwd: 1 },
+    { fwd: 1 }, { fwd: 1 },
+    { fwd: 1, y: 1 }, { fwd: 1, y: 1 }, { fwd: 1, y: 1 },
+    { y: 1 }, { y: 1 }, { y: 1 }
+  ];
+  let superActive = false;
+  let superFrame = 0;
+  let lastFacing = 1;
+  let superDir = 1;
+  const superCur = { down: false, left: false, right: false, y: false };
+  function superLoadFrame() {
+    const f = SUPER_SEQ[superFrame] || null;
+    superCur.down = !!(f && f.down);
+    superCur.left = !!(f && f.fwd && superDir === -1);
+    superCur.right = !!(f && f.fwd && superDir === 1);
+    superCur.y = !!(f && f.y);
+  }
+  function superAdvance() {
+    if (!superActive) return;
+    superFrame++;
+    if (superFrame >= SUPER_SEQ.length) {
+      superActive = false;
+      superCur.down = superCur.left = superCur.right = superCur.y = false;
+    } else {
+      superLoadFrame();
+    }
+  }
+  function superReset() {
+    superActive = false;
+    superFrame = 0;
+    lastFacing = 1;
+    superDir = 1;
+    superCur.down = superCur.left = superCur.right = superCur.y = false;
+  }
+
+  // 通关攻略状态 (开机读取持久化记忆)
   let vipUnlocked = false;
   try {
     vipUnlocked = localStorage.getItem("kof_vip_granted") === "true";
@@ -187,7 +226,7 @@
     x: false,       // 极速连击
     y: false,       // 拳击 (NES B)
     b: false,       // 腿击 (NES A)
-    a: false,       // 必杀/爆气宏 (NES A+B)
+    a: false,       // 绝招/爆气宏 (NES A+B)
     select: false,
     start: false
   };
@@ -207,12 +246,12 @@
     { id: "start", label: "开始" }
   ];
 
-  // 动作键定义 (对齐四键动作版标杆：上连发X、左拳击Y、下腿击B、右必杀A)
+  // 动作键定义 (对齐四键动作版标杆：上连发X、左拳击Y、下腿击B、右绝招A)
   const ACTIONS = [
     { id: "x", label: "连发", key: "X" },
     { id: "y", label: "拳", key: "Y" },
     { id: "b", label: "腿", key: "B" },
-    { id: "a", label: "必杀", key: "A" }
+    { id: "a", label: "绝招", key: "A" }
   ];
 
   function renderVideoFrame(buffer) {
@@ -239,6 +278,7 @@
     pad: {
       stick: true,
       layout: "diamond",
+      extra: { id: "sp", label: "必杀" },
       actions: ACTIONS,
       geom: { rf: 0.62, dd: 1.5, hit: 10 },
       capsules: CAPSULES
@@ -335,10 +375,19 @@
       const b = String(btn).toLowerCase().replace(/^btn-/, "").replace(/^p[12]_/, "");
       const target = isP2 ? rawButtonsP2 : rawButtons;
       const down = !!pressed;
+      if (b === "sp") {
+        if (!isP2 && down && !superActive) {
+          superDir = rawButtons.left ? -1 : (rawButtons.right ? 1 : lastFacing);
+          superActive = true;
+          superFrame = 0;
+          superLoadFrame();
+        }
+        return;
+      }
       if (b === "up") target.up = down;
       else if (b === "down") target.down = down;
-      else if (b === "left") target.left = down;
-      else if (b === "right") target.right = down;
+      else if (b === "left") { target.left = down; if (!isP2 && down) lastFacing = -1; }
+      else if (b === "right") { target.right = down; if (!isP2 && down) lastFacing = 1; }
       else if (b === "x" || b === "ta" || b === "r") {
         if (isP2) target.ta = down;
         else target.x = down;
@@ -377,7 +426,7 @@
       try {
         localStorage.setItem("kof_vip_granted", vipUnlocked ? "true" : "false");
       } catch (_) {}
-      toast(vipUnlocked ? "已激活金钟罩锁血 + 无限能量满气" : "已恢复原生挑战模式");
+      toast(vipUnlocked ? "已激活金钟罩锁血 + 充沛能量满气" : "已恢复原生挑战模式");
     },
 
     toggleVip: function () {
@@ -432,6 +481,9 @@
         for (let i = 0; i < 5; i++) {
           nes.frame();
         }
+        lastTime = 0;
+        accumulator = 0;
+        emaFrameMs = 4.0;
 
         console.log("拳皇 97 JSNES 内核启动成功");
         if (host && typeof host.onReady === "function") {
@@ -444,82 +496,100 @@
     },
 
     tick: function () {
-      if (!isBooted || !nes || isPaused) return;
+      if (!isBooted || !nes || isPaused) return false;
 
-      const effectiveY = rawButtons.y || (yHoldFrames > 0);
-      const effectiveB = rawButtons.b || (bHoldFrames > 0);
-      const effectiveA = rawButtons.a || (aHoldFrames > 0);
-      turboTimer = rawButtons.x ? ((turboTimer + 1) % 6) : 5;
-      const turboB = rawButtons.x && (turboTimer < 3);
-      const isPunch = effectiveY || turboB || effectiveA;
-      const isKick = effectiveB || effectiveA;
+      const now = (typeof performance !== "undefined" && performance.now) ? performance.now() : Date.now();
+      const mul = Math.max(1, Math.min(5, speedMultiplier));
+      if (!lastTime) {
+        lastTime = now;
+        accumulator = FRAME_MS;
+      } else {
+        const dt = Math.min(now - lastTime, 100) * mul;
+        lastTime = now;
+        accumulator += dt;
+      }
+      if (accumulator < FRAME_MS) return false;
+      if (accumulator > FRAME_MS * 1.9) accumulator = FRAME_MS * 1.9;
 
-      // 8 帧按键防漏保底 (1P & 2P)
-      if (startHoldFrames > 0) startHoldFrames--;
-      if (selectHoldFrames > 0) selectHoldFrames--;
-      if (yHoldFrames > 0) yHoldFrames--;
-      if (bHoldFrames > 0) bHoldFrames--;
-      if (aHoldFrames > 0) aHoldFrames--;
-      if (startHoldFramesP2 > 0) startHoldFramesP2--;
-      if (selectHoldFramesP2 > 0) selectHoldFramesP2--;
-
-      const effectiveStart = rawButtons.start || rawButtonsP2.start || (startHoldFrames > 0) || (startHoldFramesP2 > 0);
-      const effectiveSelect = rawButtons.select || rawButtonsP2.select || (selectHoldFrames > 0) || (selectHoldFramesP2 > 0);
-      const effectiveStartP2 = rawButtonsP2.start || (startHoldFramesP2 > 0);
-      const effectiveSelectP2 = rawButtonsP2.select || (selectHoldFramesP2 > 0);
-
+      const maxSteps = (mul > 1) ? mul : ((emaFrameMs <= 9.5) ? 2 : 1);
+      let steps = 0;
       const setBtn = (btnIndex, isDown) => {
-        if (isDown) {
-          nes.buttonDown(1, btnIndex);
-        } else {
-          nes.buttonUp(1, btnIndex);
-        }
+        if (isDown) nes.buttonDown(1, btnIndex);
+        else nes.buttonUp(1, btnIndex);
       };
-
       const setBtn2 = (btnIndex, isDown) => {
-        if (isDown) {
-          nes.buttonDown(2, btnIndex);
-        } else {
-          nes.buttonUp(2, btnIndex);
-        }
+        if (isDown) nes.buttonDown(2, btnIndex);
+        else nes.buttonUp(2, btnIndex);
       };
 
-      setBtn(NES_BTN.up, rawButtons.up);
-      setBtn(NES_BTN.down, rawButtons.down);
-      setBtn(NES_BTN.left, rawButtons.left);
-      setBtn(NES_BTN.right, rawButtons.right);
-      setBtn(NES_BTN.b, isPunch);
-      setBtn(NES_BTN.a, isKick);
-      setBtn(NES_BTN.start, effectiveStart);
-      setBtn(NES_BTN.select, effectiveSelect);
+      while (accumulator >= FRAME_MS && steps < maxSteps) {
+        const effectiveY = rawButtons.y || (yHoldFrames > 0) || (superActive && superCur.y);
+        const effectiveB = rawButtons.b || (bHoldFrames > 0);
+        const effectiveA = rawButtons.a || (aHoldFrames > 0);
+        turboTimer = rawButtons.x ? ((turboTimer + 1) % 6) : 5;
+        const turboB = rawButtons.x && (turboTimer < 3);
+        const isPunch = effectiveY || turboB || effectiveA;
+        const isKick = effectiveB || effectiveA;
 
-      const isPunchP2 = rawButtonsP2.y || rawButtonsP2.tb || rawButtonsP2.a;
-      const isKickP2 = rawButtonsP2.b || rawButtonsP2.a;
-      setBtn2(NES_BTN.up, rawButtonsP2.up);
-      setBtn2(NES_BTN.down, rawButtonsP2.down);
-      setBtn2(NES_BTN.left, rawButtonsP2.left);
-      setBtn2(NES_BTN.right, rawButtonsP2.right);
-      setBtn2(NES_BTN.b, isPunchP2);
-      setBtn2(NES_BTN.a, isKickP2);
-      setBtn2(NES_BTN.start, effectiveStartP2);
-      setBtn2(NES_BTN.select, effectiveSelectP2);
+        // 8 帧按键防漏保底 (1P & 2P)
+        if (startHoldFrames > 0) startHoldFrames--;
+        if (selectHoldFrames > 0) selectHoldFrames--;
+        if (yHoldFrames > 0) yHoldFrames--;
+        if (bHoldFrames > 0) bHoldFrames--;
+        if (aHoldFrames > 0) aHoldFrames--;
+        if (startHoldFramesP2 > 0) startHoldFramesP2--;
+        if (selectHoldFramesP2 > 0) selectHoldFramesP2--;
 
-      // 4. 特权金手指注入 (VIP 状态感知与对决常驻满血)
-      if (vipUnlocked && nes.cpu && nes.cpu.mem) {
-        const mem = nes.cpu.mem;
-        if (mem[0x00d0] > 0 && mem[0x00d0] < 16) {
-          mem[0x00d0] = 16;
+        const effectiveStart = rawButtons.start || rawButtonsP2.start || (startHoldFrames > 0) || (startHoldFramesP2 > 0);
+        const effectiveSelect = rawButtons.select || rawButtonsP2.select || (selectHoldFrames > 0) || (selectHoldFramesP2 > 0);
+        const effectiveStartP2 = rawButtonsP2.start || (startHoldFramesP2 > 0);
+        const effectiveSelectP2 = rawButtonsP2.select || (selectHoldFramesP2 > 0);
+
+        setBtn(NES_BTN.up, rawButtons.up);
+        setBtn(NES_BTN.down, rawButtons.down || (superActive && superCur.down));
+        setBtn(NES_BTN.left, rawButtons.left || (superActive && superCur.left));
+        setBtn(NES_BTN.right, rawButtons.right || (superActive && superCur.right));
+        setBtn(NES_BTN.b, isPunch);
+        setBtn(NES_BTN.a, isKick);
+        setBtn(NES_BTN.start, effectiveStart);
+        setBtn(NES_BTN.select, effectiveSelect);
+
+        const isPunchP2 = rawButtonsP2.y || rawButtonsP2.tb || rawButtonsP2.a;
+        const isKickP2 = rawButtonsP2.b || rawButtonsP2.a;
+        setBtn2(NES_BTN.up, rawButtonsP2.up);
+        setBtn2(NES_BTN.down, rawButtonsP2.down);
+        setBtn2(NES_BTN.left, rawButtonsP2.left);
+        setBtn2(NES_BTN.right, rawButtonsP2.right);
+        setBtn2(NES_BTN.b, isPunchP2);
+        setBtn2(NES_BTN.a, isKickP2);
+        setBtn2(NES_BTN.start, effectiveStartP2);
+        setBtn2(NES_BTN.select, effectiveSelectP2);
+
+        // 4. 通关攻略注入 (VIP 状态感知与对决常驻满血)
+        if (vipUnlocked && nes.cpu && nes.cpu.mem) {
+          const mem = nes.cpu.mem;
+          if (mem[0x00d0] > 0 && mem[0x00d0] < 16) {
+            mem[0x00d0] = 16;
+          }
         }
-      }
 
-      // 5. 步进帧循环 (支持 3x 加速)
-      const steps = Math.max(1, Math.min(5, speedMultiplier));
-      for (let s = 0; s < steps; s++) {
+        const tFrame0 = (typeof performance !== "undefined" && performance.now) ? performance.now() : Date.now();
         nes.frame();
+        const tFrameCost = ((typeof performance !== "undefined" && performance.now) ? performance.now() : Date.now()) - tFrame0;
+        emaFrameMs = emaFrameMs * 0.8 + Math.min(tFrameCost, 30) * 0.2;
+        if (superActive) superAdvance();
+        accumulator -= FRAME_MS;
+        steps++;
       }
+      if (accumulator >= FRAME_MS * 1.5) accumulator = 0;
+      return true;
     },
 
     reset: function () {
+      superReset();
+      lastTime = 0;
+      accumulator = 0;
+      emaFrameMs = 4.0;
       Object.keys(rawButtons).forEach(k => rawButtons[k] = false);
       Object.keys(rawButtonsP2).forEach(k => rawButtonsP2[k] = false);
       startHoldFrames = 0;
@@ -550,7 +620,7 @@
     }
   };
 
-  // 绑定秘籍特权弹窗与关注系统
+  // 绑定攻略攻略辅助弹窗与关注系统
   function toast(msg) {
     const t = document.getElementById("toast");
     if (!t) return;
@@ -568,10 +638,10 @@
     function updateFollowButtonUI() {
       if (!followBtn) return;
       if (vipUnlocked) {
-        followBtn.textContent = "已激活锁血无敌 · 点击取消特权";
+        followBtn.textContent = "已激活锁血稳健护体 · 点击恢复原版";
         followBtn.style.background = "linear-gradient(135deg, #2b9b48 0%, #1c7430 100%)";
       } else {
-        followBtn.textContent = "开启锁血无敌+无限能量 · 关注作者解锁特权";
+        followBtn.textContent = "开启锁血稳健护体+充沛能量 · 关注作者解锁攻略辅助";
         followBtn.style.background = "linear-gradient(135deg, #e8473b 0%, #d0222b 100%)";
       }
       if (openBtn) {

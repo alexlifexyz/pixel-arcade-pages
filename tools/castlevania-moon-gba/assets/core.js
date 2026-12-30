@@ -299,8 +299,9 @@
 
     tick: function() {
       if (!gba) return;
+      var __drew = true;
       if (typeof gba.tickPaced === 'function') {
-        gba.tickPaced(speedMultiplier || 1);
+        __drew = gba.tickPaced(speedMultiplier || 1) !== false;
       } else {
         var steps = speedMultiplier || 1;
         for (var s = 0; s < steps; s++) { gba.step(); }
@@ -329,6 +330,7 @@
           }
         } catch (_) {}
       }
+      return __drew;
     },
 
     setButton: function(btnId, pressed) {

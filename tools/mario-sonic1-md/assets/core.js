@@ -14,7 +14,7 @@
   "use strict";
 
   var cfg = (typeof window !== "undefined" && window.GGEMU_CONFIG) ? window.GGEMU_CONFIG : {};
-  var gameName = cfg.gameName || cfg.title || "世嘉游戏";
+  var gameName = cfg.gameName || cfg.title || "马里奥闯索尼克";
   var WARMUP_FRAMES = typeof cfg.warmupFrames === "number" ? cfg.warmupFrames : 60;
   var WARMUP_START_PULSES = !!cfg.warmupStartPulses;
 
@@ -170,6 +170,16 @@
     try {
       if (typeof window !== "undefined" && window.xhs && window.xhs.setInnerAudioOption) {
         window.xhs.setInnerAudioOption({ obeyMuteSwitch: false });
+      }
+    } catch (_) {}
+    try {
+      if (typeof window !== "undefined" && window.xhs && window.xhs.miniTool && typeof window.xhs.miniTool.enableAudio === "function") {
+        if (!(audioCtx && audioCtx.state === "running" && window.__ggEnableAudioTs)) {
+          if (!window.__ggEnableAudioTs || Date.now() - window.__ggEnableAudioTs >= 2500) {
+            window.__ggEnableAudioTs = Date.now();
+            window.xhs.miniTool.enableAudio();
+          }
+        }
       }
     } catch (_) {}
   }
@@ -557,58 +567,21 @@
       }
     },
 
+    setMuted: function(muted) {
+      this.setMute(muted);
+    },
+
+    toggleMute: function() {
+      this.setMute(!isMute);
+      return isMute;
+    },
+
     isMuted: function() {
       return isMute;
     },
 
     isMute: function() {
       return isMute;
-    },
-
-    setMuted: function(muted) {
-      coreInstance.setMute(muted);
-    },
-
-    toggleMute: function() {
-      coreInstance.setMute(!isMute);
-      return isMute;
-    },
-
-    getSpeed: function() {
-      return speedMultiplier;
-    },
-
-    getSpeedMultiplier: function() {
-      return speedMultiplier;
-    },
-
-    toggleSpeed: function() {
-      coreInstance.setSpeed(speedMultiplier === 1 ? 3 : 1);
-      return speedMultiplier;
-    },
-
-    buttonDown: function(btnId) {
-      coreInstance.setButton(btnId, true);
-    },
-
-    buttonUp: function(btnId) {
-      coreInstance.setButton(btnId, false);
-    },
-
-    getAudioNode: function() {
-      return coreInstance.connectRecordingAudio();
-    },
-
-    saveState: function() {
-      return coreInstance.exportState();
-    },
-
-    loadState: function(raw) {
-      return coreInstance.importState(raw);
-    },
-
-    ensureFocus: function() {
-      if (typeof window !== "undefined" && typeof window.focus === "function") { try { window.focus(); } catch (_) {} }
     },
 
     activateAudio: activateAudio,
@@ -634,6 +607,10 @@
       } catch (_) {
         return null;
       }
+    },
+
+    getAudioNode: function() {
+      return this.connectRecordingAudio();
     },
 
     audioDiag: function() {

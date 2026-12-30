@@ -16,7 +16,7 @@
  * 7. 开机 25 帧轻量秒开预热穿透 (保证首屏 0.1s 直出 100% 全彩大标题画面)
  * 8. Web Audio 全手势破冰与 59s / 32MB 录屏音频闭环 (connectRecordingAudio 返回有效音轨)
  * 9. 即时存档/读档标准契约 (exportState / importState / saveState / loadState)
- * 10. 坚守原汁原味机台纯净逻辑，零虚假特权
+ * 10. 坚守原汁原味机台纯净逻辑，零虚假辅助
  */
 
 (function() {

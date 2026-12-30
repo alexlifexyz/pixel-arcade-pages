@@ -1,5 +1,5 @@
 // 经典格斗正统神作《拳皇 EX2：咆哮之血》(The King of Fighters EX2) 核心控制台逻辑
-// 遵循 AGENTS.md 掌机规范：红球摇杆 + 四键钻石布局 + 双向可逆特权金手指 + 59s 立体声录屏分流
+// 遵循 AGENTS.md 掌机规范：红球摇杆 + 四键钻石布局 + 双向可逆通关攻略 + 59s 立体声录屏分流
 (function() {
   'use strict';
 
@@ -129,7 +129,7 @@
     });
   }
 
-  // 4. 特权金手指注入 (双向可逆实时生效)
+  // 4. 通关攻略辅助注入 (双向可逆实时生效)
   function applyCheats() {
     if (!isVipActive || !gba || !gba.mmu) return;
     try {
@@ -296,12 +296,13 @@
 
     // 帧步进接口 (由 shell.js 的 Ae() 循环每帧调用)
     tick: function() {
-      if (!gba) return;
+      if (!gba) return false;
       if (typeof gba.tickPaced === 'function') {
-        gba.tickPaced(speedMultiplier || 1, applyCheats);
+        return gba.tickPaced(speedMultiplier || 1, applyCheats) !== false;
       } else {
         var steps = speedMultiplier || 1;
         for (var s = 0; s < steps; s++) { applyCheats(); gba.step(); }
+        return true;
       }
     },
 
@@ -397,7 +398,7 @@
 
     setVipActive: function(active) {
       isVipActive = !!active;
-      console.log('特权金手指已切换为:', isVipActive ? '开启 (锁血满气)' : '关闭 (正常挑战)');
+      console.log('通关攻略已切换为:', isVipActive ? '开启 (锁血满气)' : '关闭 (正常挑战)');
     },
 
     isVipActive: function() {

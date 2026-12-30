@@ -63,6 +63,7 @@
 
   let audioCtx = null;
   let audioScriptNode = null;
+  let recTapNode = null;
   let recDestNode = null;
   let audioPrimes = 0;
 
@@ -182,16 +183,63 @@
       return null;
     }
     try {
-      if (!recDestNode) {
-        recDestNode = audioCtx.createMediaStreamDestination();
-        audioScriptNode.connect(recDestNode);
+      if (!recTapNode && audioCtx.createGain) {
+        recTapNode = audioCtx.createGain();
+        recTapNode.gain.value = 1;
+        audioScriptNode.connect(recTapNode);
       }
-      const tracks = recDestNode.stream.getAudioTracks();
-      return tracks && tracks.length ? tracks[0] : null;
+      let tracks = (recDestNode && recDestNode.stream) ? recDestNode.stream.getAudioTracks() : null;
+      const hasLive = tracks && tracks.length && tracks[0].readyState === "live";
+      if (!hasLive) {
+        stopRecordingAudio();
+        recDestNode = audioCtx.createMediaStreamDestination();
+        const srcNode = recTapNode || audioScriptNode;
+        srcNode.connect(recDestNode);
+        tracks = recDestNode.stream.getAudioTracks();
+      }
+      return tracks && tracks.length && tracks[0].readyState === "live" ? tracks[0] : null;
     } catch (err) {
       console.warn("[GB CORE] connectRecordingAudio error:", err);
       return null;
     }
+  }
+
+  function stopRecordingAudio() {
+    try {
+      if (recTapNode && typeof recTapNode.disconnect === "function") {
+        recTapNode.disconnect();
+      }
+    } catch (_) {}
+    try {
+      if (recDestNode && recDestNode.stream) {
+        const tracks = recDestNode.stream.getTracks();
+        for (let i = 0; i < tracks.length; i++) {
+          try { tracks[i].stop(); } catch (_) {}
+        }
+      }
+    } catch (_) {}
+    recDestNode = null;
+  }
+
+  function bindCustomAudioHandle(inst) {
+    if (!inst) return;
+    // 在 gb.start() 之前覆写 initSound，防止原生 XAudioServer 创建僵尸 AudioContext #0（开机/复位/读档全链路生效）
+    inst.initSound = function() {
+      this.audioResamplerFirstPassFactor = Math.max(Math.min(Math.floor(this.clocksPerSecond / 44100), Math.floor(0xFFFF / 0x1E0)), 1);
+      this.downSampleInputDivider = 1 / (this.audioResamplerFirstPassFactor * 0xF0);
+      this.audioHandle = {
+        writeAudioNoCallback: function(buffer) {
+          pushAudioSamples(buffer);
+        },
+        remainingBuffer: function() {
+          return audioAvailable();
+        },
+        changeVolume: function() {},
+        register: function() {},
+        unregister: function() {}
+      };
+      this.initAudioBuffer();
+    };
   }
 
   function audioDiag() {
@@ -260,32 +308,21 @@
       return;
     }
 
-    // 设置项：跳过 boot ROM 直接开机，开启彩色化
+    // 设置项：跳过 boot ROM 直接开机，开启彩色化，按当前静音状态初始化声音总开关
     if (typeof window !== "undefined" && window.gbSettings) {
+      window.gbSettings[0] = !isMute;
       window.gbSettings[1] = false; // 不等待滚动 logo
       window.gbSettings[4] = true;  // 彩色化渲染
     }
 
     try {
       gb = new GameBoyCoreClass(offscreenCanvas, binaryRomStr);
+      bindCustomAudioHandle(gb);
       gb.start();
 
-      // 强制声音总开关开启
       if (typeof window !== "undefined" && window.gbSettings) {
-        window.gbSettings[0] = true;
+        window.gbSettings[0] = !isMute;
       }
-
-      // 接管内核 audioHandle 直通环形缓冲区
-      gb.audioHandle = {
-        writeAudioNoCallback: function(buffer) {
-          pushAudioSamples(buffer);
-        },
-        remainingBuffer: function() {
-          return audioAvailable();
-        },
-        register: function() {},
-        unregister: function() {}
-      };
 
       // 关键解除内核暂停位：清空 bit 2 允许 run() 执行 CPU 迭代循环
       gb.stopEmulator &= 1;
@@ -321,18 +358,8 @@
       }
 
       gb = new GameBoyCoreClass(offscreenCanvas, binaryRomStr);
+      bindCustomAudioHandle(gb);
       gb.start();
-
-      gb.audioHandle = {
-        writeAudioNoCallback: function(buffer) {
-          pushAudioSamples(buffer);
-        },
-        remainingBuffer: function() {
-          return audioAvailable();
-        },
-        register: function() {},
-        unregister: function() {}
-      };
 
       gb.stopEmulator &= 1;
 
@@ -535,6 +562,7 @@
     exportState: exportState,
     importState: importState,
     connectRecordingAudio: connectRecordingAudio,
+    stopRecordingAudio: stopRecordingAudio,
     activateAudio: activateAudio,
     resumeAudio: activateAudio,
     audioDiag: audioDiag

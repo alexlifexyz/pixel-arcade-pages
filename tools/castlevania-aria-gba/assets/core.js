@@ -1,6 +1,6 @@
 // 《恶魔城 晓月圆舞曲》(Castlevania: Aria of Sorrow) GBA 掌机驱动
 // 钻石四键：下黄跳跃 = GBA A，右红攻击 = GBA B，上绿后撤 = L，左蓝魂技 = R
-// Active-Low：currentDown 初始 0x03FF，按下 &= ~，松开 |=。无特权，不改 ROM。
+// Active-Low：currentDown 初始 0x03FF，按下 &= ~，松开 |=。无额外开关，不改 ROM。
 (function() {
   'use strict';
 
@@ -221,7 +221,7 @@
         if (holdLeft.select === 0) pressKey(gba.keypad.SELECT, false);
       }
       if (typeof gba.tickPaced === 'function') {
-        gba.tickPaced(speedMultiplier || 1);
+        return gba.tickPaced(speedMultiplier || 1) !== false;
       } else {
         var steps = speedMultiplier || 1;
         for (var s = 0; s < steps; s++) { gba.step(); }

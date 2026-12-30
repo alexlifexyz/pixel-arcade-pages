@@ -22,7 +22,38 @@
   let turboTimer = 0;
   let speedMultiplier = 1;
   /* V21_ADVENTURE_CHEATS */
-  const cheatOpts = { axe: false, fruit: false, reserve: false };
+  const cheatOpts = {
+    reserve: false,
+    fruit: false,
+    shield: false,
+    fire: false,
+    axe: false,
+    skate: false
+  };
+  const cheatBackup = { reserve: null, weapon: null };
+  function isAdventure1Stage(mem) {
+    const gm = mem[0x00F8], pa = mem[0x00FC];
+    return (gm === 3 || gm === 4) && (pa === 0 || pa === 1 || pa === 127);
+  }
+  function applyCheats() {
+    if (!nes || !nes.cpu || !nes.cpu.mem) return;
+    const mem = nes.cpu.mem;
+    if (!isAdventure1Stage(mem)) return;
+    if (cheatOpts.reserve) {
+      if (cheatBackup.reserve === null) cheatBackup.reserve = mem[0x003F];
+      if (mem[0x003F] < 9) mem[0x003F] = 9;
+    }
+    if (cheatOpts.fruit && mem[0x0011] < 16) mem[0x0011] = 16;
+    if (cheatOpts.shield) mem[0x0075] = 1;
+    if (cheatOpts.fire) {
+      if (cheatBackup.weapon === null) cheatBackup.weapon = mem[0x00FD];
+      mem[0x00FD] = 2;
+    } else if (cheatOpts.axe) {
+      if (cheatBackup.weapon === null) cheatBackup.weapon = mem[0x00FD];
+      if (mem[0x00FD] === 0) mem[0x00FD] = 1;
+    }
+    if (cheatOpts.skate) mem[0x006E] = 1;
+  }
   let lastTime = 0;
   let accumulator = 0;
   const FRAME_MS = 1000 / 60;
@@ -386,15 +417,7 @@
       while (accumulator >= FRAME_MS && stepCount < maxSteps) {
         accumulator -= FRAME_MS;
         stepCount++;
-        if (nes.cpu && nes.cpu.mem && (cheatOpts.axe || cheatOpts.fruit || cheatOpts.reserve)) {
-          const mem = nes.cpu.mem;
-          const gm = mem[0x00F8], pa = mem[0x00FC];
-          if ((gm === 3 || gm === 4) && (pa === 0 || pa === 1 || pa === 127)) {
-            if (cheatOpts.reserve && mem[0x003F] < 9) mem[0x003F] = 9;
-            if (cheatOpts.fruit && mem[0x0011] < 8) mem[0x0011] = 8;
-            if (cheatOpts.axe && mem[0x00FD] === 0) mem[0x00FD] = 1;
-          }
-        }
+        applyCheats();
         nes.frame();
       }
 
@@ -443,6 +466,8 @@
 
     reset: function () {
       if (nes) {
+        cheatBackup.reserve = null;
+        cheatBackup.weapon = null;
         nes.reset();
         audioReadPtr = audioWritePtr;
       }
@@ -480,11 +505,57 @@
 
     getCheats: function () {
       return [
-        { id: 'axe', name: '石斧开局装备', desc: '关卡中保持携带石斧，不必空手闯关', active: !!cheatOpts.axe },
-        { id: 'fruit', name: '热带水果体力', desc: '保持体力槽饱满，避免奔跑途中饥饿掉血', active: !!cheatOpts.fruit },
-        { id: 'reserve', name: '冒险岛续关', desc: '保留充足挑战次数，随时可关回原版难度', active: !!cheatOpts.reserve }
+        { id: 'reserve', group: '生存续航', name: '生命数加满', desc: '保持 9 条生命储备，随时可取消恢复原版挑战次数', active: !!cheatOpts.reserve },
+        { id: 'fruit', group: '生存续航', name: '热带水果体力', desc: '保持体力槽饱满，避免奔跑途中饥饿掉血', active: !!cheatOpts.fruit },
+        { id: 'shield', group: '生存续航', name: '星光护体', desc: '开启闪光防护状态，免疫撞怪与滚石伤害', active: !!cheatOpts.shield },
+        { id: 'fire', group: '武器与坐骑', name: '火球神装', desc: '装备强力火球武器，可击碎石头障碍与前方怪物', active: !!cheatOpts.fire },
+        { id: 'axe', group: '武器与坐骑', name: '石斧开局装备', desc: '关卡中保持携带石斧，不必空手闯关', active: !!cheatOpts.axe },
+        { id: 'skate', group: '武器与坐骑', name: '滑板冲刺', desc: '随时踏上滑板高速冲关，取消后恢复步行状态', active: !!cheatOpts.skate },
+        {
+          id: 'guide',
+          group: '过关指南',
+          type: 'guide',
+          name: '操作技巧与选关秘诀',
+          shortDesc: '滑板减速技巧、藏蛋分布与第八关实用攻略',
+          btnText: '查看攻略',
+          desc: '一、核心操作技巧\n1. 踩上滑板后若遇到窄平台，按住【←】或【↓】可适当减速稳住节奏，配合长按【A】完成大跳。\n2. 按住【B】奔跑加速可跳得更远，第 8 关等长距悬崖必须助跑起跳。\n\n二、隐藏蛋与道具要点\n1. 空手跳跃时若画面突然闪出隐藏蛋，通常藏着滑板、蜂蜜护身或加命红心。\n2. 红色火球比石斧射程更稳，还能击碎拦路的岩石。\n\n三、快速闯关建议\n建议先勾选「生命数加满」与「热带水果体力」熟悉跳跃节奏；卡关时可再配合「火球神装」或「星光护体」轻松通关，随时可取消恢复原版体验。'
+        }
       ];
     },
-    setCheat: function (id, on) { if (id in cheatOpts) cheatOpts[id] = !!on; }
+    setCheat: function (id, on) {
+      if (!(id in cheatOpts)) return;
+      cheatOpts[id] = !!on;
+      if (cheatOpts[id]) {
+        applyCheats();
+        return;
+      }
+      if (!nes || !nes.cpu || !nes.cpu.mem) return;
+      const mem = nes.cpu.mem;
+      if (!isAdventure1Stage(mem)) return;
+      if (id === 'reserve') {
+        if (cheatBackup.reserve !== null) {
+          mem[0x003F] = Math.min(mem[0x003F], cheatBackup.reserve);
+          cheatBackup.reserve = null;
+        }
+      } else if (id === 'fruit') {
+        if (mem[0x0011] > 8) mem[0x0011] = 8;
+      } else if (id === 'shield') {
+        mem[0x0075] = 0;
+      } else if (id === 'skate') {
+        mem[0x006E] = 0;
+      } else if (id === 'fire') {
+        if (cheatOpts.axe) {
+          mem[0x00FD] = 1;
+        } else {
+          mem[0x00FD] = cheatBackup.weapon !== null ? cheatBackup.weapon : 0;
+          cheatBackup.weapon = null;
+        }
+      } else if (id === 'axe') {
+        if (!cheatOpts.fire) {
+          mem[0x00FD] = cheatBackup.weapon !== null ? cheatBackup.weapon : 0;
+          cheatBackup.weapon = null;
+        }
+      }
+    }
   };
 }();

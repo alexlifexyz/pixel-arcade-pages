@@ -39,7 +39,7 @@
     left: false,    // 向左奔跑
     right: false,   // 向右突进
     a: false,       // A 传球 / 飞铲拦截 / (带球) 配合B起跳
-    b: false,       // B 射门 / 撞人断球 / (空中) 倒勾香蕉球必杀
+    b: false,       // B 射门 / 撞人断球 / (空中) 倒勾香蕉球绝技
     select: false,  // 战术 / 切换队员
     start: false    // 暂停 / 确定进比赛
   };
@@ -264,7 +264,7 @@
       layout: "two-button",
       stick: false,
       actions: [
-        { id: "b", key: "B", label: "B" }, // B 射门 / 撞人断球 / (空中) 倒勾必杀
+        { id: "b", key: "B", label: "B" }, // B 射门 / 撞人断球 / (空中) 倒勾绝技
         { id: "a", key: "A", label: "A" }  // A 传球 / 飞铲拦截 / (带球) 配合B起跳
       ],
       capsules: [

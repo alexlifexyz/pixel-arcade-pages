@@ -29,7 +29,7 @@
   let startHoldFrames = 0;
   let selectHoldFrames = 0;
 
-  // 特权金手指状态 (开机读取持久化记忆)
+  // 通关攻略状态 (开机读取持久化记忆)
   let vipUnlocked = false;
   try {
     vipUnlocked = false;
@@ -378,7 +378,7 @@
             // 3) 结算放行：一旦敌方倒地 (mem[0x00DC] >= 9)，游戏进入通关奖励加分结算，立即放行 mem[0x00DB]，
             // 绝不在结算期锁 0，使原生血量折算顺畅完成并自然进入下一关！
             if (phase === 5 && mem[0x00DC] < 9) {
-              mem[0x00DB] = 0;  // 主角受创累加器锁定为 0，站桩无敌不倒地
+              mem[0x00DB] = 0;  // 主角受创累加器锁定为 0，保持稳定招架不倒地
               mem[0x00D8] = 0;  // 清空受创硬直标志，挨打不后退
               // 一击必杀：敌方受到任何有效打击，受创立即拉满 9 判定 KO 倒地！
               if (mem[0x00DC] > 0) {
@@ -386,7 +386,7 @@
               }
             }
           } else {
-            // 普通模式：取消特权后恢复原生挑战难度，不对血量与受创做任何干预
+            // 普通模式：关闭攻略后恢复原生挑战难度，不对血量与受创做任何干预
             if (mem[0x0060] > 9) {
               mem[0x0060] = 3;
             }
@@ -476,7 +476,7 @@
       };
     },
 
-    // 特权控制接口：可开启、可取消、可查询
+    // 攻略控制接口：可开启、可取消、可查询
     toggleCheat: function () {
       return toggleVip();
     },
@@ -496,7 +496,7 @@
     isCheatEnabled: function () { return vipUnlocked; }
   };
 
-  // 绑定秘籍特权弹窗与双向切换系统
+  // 绑定通关攻略弹窗与双向切换系统
   function toast(msg) {
     const t = document.getElementById("toast");
     if (!t) return;
@@ -510,10 +510,10 @@
     const openBtn = document.getElementById("btn-cheat");
     if (followBtn) {
       if (vipUnlocked) {
-        followBtn.textContent = "已激活金钟罩 · 点击取消特权";
+        followBtn.textContent = "已开启金钟罩 · 点击恢复原版";
         followBtn.style.background = "linear-gradient(135deg, #2b9b48 0%, #1c7430 100%)";
       } else {
-        followBtn.textContent = "点击开启金钟罩 · 99命无敌对战";
+        followBtn.textContent = "点击开启金钟罩 · 稳健护体闯关";
         followBtn.style.background = "linear-gradient(135deg, #e8473b 0%, #d0222b 100%)";
       }
     }
@@ -539,7 +539,7 @@
         mt.setStorage({ key: "kungfu_vip_granted", data: vipUnlocked ? "true" : "false" });
       } catch (_) {}
     }
-    // 如果关闭特权，当前若是 99 命，重置为正常生命数 3 命，受创不再锁定
+    // 如果关闭攻略，当前若是高位备用次数，重置为正常生命数 3 命，受创不再锁定
     if (!vipUnlocked && nes && nes.cpu && nes.cpu.mem) {
       if (nes.cpu.mem[0x0060] > 9) {
         nes.cpu.mem[0x0060] = 3;

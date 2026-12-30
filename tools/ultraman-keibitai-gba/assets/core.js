@@ -448,7 +448,7 @@
     tick: function() {
       if (!gba) return;
       if (typeof gba.tickPaced === 'function') {
-        gba.tickPaced(speedMultiplier || 1);
+        return gba.tickPaced(speedMultiplier || 1) !== false;
       } else {
         var steps = speedMultiplier || 1;
         for (var s = 0; s < steps; s++) { gba.step(); }

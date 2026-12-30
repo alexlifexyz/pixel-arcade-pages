@@ -56,11 +56,40 @@
   let nes = null;
   let cachedRomData = null;
 
-  // 运行速度倍率与时间积分
+  // 速度与连发控制
   let speedMultiplier = 1;
   let lastTime = 0;
   let accumulator = 0;
   const FRAME_MS = 1000 / 60;
+  let rapidCounter = 0;
+  let frameSeq = 0;
+  let skipFrameUpload = false;
+  let isWarmingUp = false;
+
+  // 通关攻略开关状态 (默认全部关闭，可随时关回原版)
+  const guideState = {
+    fullHealth: false,
+    reserveLives: false,
+    heavyWeapon: false,
+    rapidFire: false
+  };
+
+  // 每帧按需应用已开启的通关攻略 (仅在进关后生效，避免影响标题与过场)
+  function applyGuideStep() {
+    if (!nes || !nes.cpu || !nes.cpu.mem) return;
+    const mem = nes.cpu.mem;
+    const inStage = mem[0x06e0] >= 0x31 && mem[0x06e8] >= 1;
+    if (!inStage) return;
+    if (guideState.fullHealth && mem[0x06f8] < 4) {
+      mem[0x06f8] = 4;
+    }
+    if (guideState.reserveLives && mem[0x06e8] < 9) {
+      mem[0x06e8] = 9;
+    }
+    if (guideState.heavyWeapon && mem[0x06e2] === 0) {
+      mem[0x06e2] = 1;
+    }
+  }
 
   // Web Audio 环形缓冲区 (32768)
   const AUDIO_BUF_SIZE = 32768;
@@ -187,7 +216,7 @@
 
   // 接收 NES 音频样本
   function handleAudioSample(sampleL, sampleR) {
-    if (isMute) return;
+    if (isMute || isWarmingUp) return;
     const next = (audioWritePtr + 1) % AUDIO_BUF_SIZE;
     if (next !== audioReadPtr) {
       audioRingL[audioWritePtr] = sampleL;
@@ -198,6 +227,7 @@
 
   // 接收 NES 视频帧缓冲 (256x240 ARGB -> ABGR)
   function handleFrame(buffer) {
+    if (skipFrameUpload) return;
     const len = SCREEN_WIDTH * SCREEN_HEIGHT;
     for (let i = 0; i < len; i++) {
       const pixel = buffer[i];
@@ -210,6 +240,7 @@
     if (offscreenCtx) {
       offscreenCtx.putImageData(offscreenImageData, 0, 0);
     }
+    frameSeq = (frameSeq + 1) | 0;
   }
 
   // 推进一帧模拟
@@ -245,11 +276,19 @@
     setBtn(NES_BTN.down, rawButtons.down);
     setBtn(NES_BTN.left, rawButtons.left);
     setBtn(NES_BTN.right, rawButtons.right);
-    setBtn(NES_BTN.b, rawButtons.b);
+    let effectiveB = rawButtons.b;
+    if (guideState.rapidFire && rawButtons.b) {
+      rapidCounter = (rapidCounter + 1) % 6;
+      effectiveB = rapidCounter < 3;
+    } else {
+      rapidCounter = 0;
+    }
+    setBtn(NES_BTN.b, effectiveB);
     setBtn(NES_BTN.a, rawButtons.a);
     setBtn(NES_BTN.start, effectiveStart);
     setBtn(NES_BTN.select, effectiveSelect);
 
+    applyGuideStep();
     nes.frame();
   }
 
@@ -257,6 +296,10 @@
   const coreInstance = {
     source: function() {
       return offscreenCanvas;
+    },
+
+    frameSeq: function() {
+      return frameSeq;
     },
 
     video: Object.assign(function() {
@@ -319,10 +362,15 @@
 
       nes.loadROM(binaryRom);
 
-      // 开机秒开穿透：预热步进 385 帧，越过开机版权文字，首屏 0.2 秒直出「人間兵器 DEAD FOX」全彩大标题
-      for (let i = 0; i < 385; i++) {
+      // 开机秒开穿透：预热步进 385 帧（前 384 帧跳过画面拷贝与音频缓冲，大幅缩短移动端冷启动阻塞）
+      isWarmingUp = true;
+      skipFrameUpload = true;
+      for (let i = 0; i < 384; i++) {
         nes.frame();
       }
+      skipFrameUpload = false;
+      nes.frame();
+      isWarmingUp = false;
 
       // 初始化宿主渲染循环
       if (host && typeof host.onReady === "function") {
@@ -343,14 +391,29 @@
     tick: function() {
       const now = (typeof performance !== "undefined" && performance.now) ? performance.now() : Date.now();
       if (!lastTime) lastTime = now;
-      const dt = Math.min(now - lastTime, 250) * speedMultiplier;
+      // 钳制单帧 dt 上限（50ms）与单次最大追帧步数，杜绝低端机掉帧后进入追帧死亡螺旋
+      const rawDt = now - lastTime;
       lastTime = now;
+      const dt = Math.min(rawDt > 0 ? rawDt : 0, 50) * speedMultiplier;
       accumulator += dt;
 
-      while (accumulator >= FRAME_MS) {
-        stepFrame();
-        accumulator -= FRAME_MS;
+      const maxSteps = Math.max(2, Math.ceil(speedMultiplier) + 1);
+      let steps = Math.floor(accumulator / FRAME_MS);
+      if (steps <= 0) return;
+
+      if (steps > maxSteps) {
+        steps = maxSteps;
+        accumulator = 0;
+      } else {
+        accumulator -= steps * FRAME_MS;
       }
+
+      // 追帧/加速时仅最后一帧执行像素转换与 putImageData，避免重复上传被丢弃的中间帧
+      for (let s = 0; s < steps; s++) {
+        skipFrameUpload = (s < steps - 1);
+        stepFrame();
+      }
+      skipFrameUpload = false;
     },
 
     setButton: function(btnId, isPressed) {
@@ -384,10 +447,17 @@
           : Buffer.from(cachedRomData, "base64").toString("binary");
         nes.loadROM(binaryRom);
 
-        // 重置后预热 385 帧直达全彩大标题
-        for (let i = 0; i < 385; i++) {
+        // 重置后预热 385 帧直达全彩大标题（前 384 帧跳过像素上传与音频采样）
+        isWarmingUp = true;
+        skipFrameUpload = true;
+        for (let i = 0; i < 384; i++) {
           nes.frame();
         }
+        skipFrameUpload = false;
+        nes.frame();
+        isWarmingUp = false;
+        lastTime = 0;
+        accumulator = 0;
 
         // 重置按键状态与音频缓冲
         Object.keys(rawButtons).forEach(k => rawButtons[k] = false);
@@ -441,6 +511,40 @@
     toggleMute: function() {
       this.setMute(!isMute);
       return isMute;
+    },
+
+    getCheats: function() {
+      return [
+        { id: "fullHealth", name: "充沛体力", desc: "进关后保持满格体力状态，随时可关闭恢复原版受击判定", active: !!guideState.fullHealth },
+        { id: "reserveLives", name: "战地增援", desc: "进关后保持后备兵力充裕（9 名），关闭即恢复原版消耗", active: !!guideState.reserveLives },
+        { id: "heavyWeapon", name: "冲锋火力", desc: "进关后切换速射冲锋枪装备，关闭即可换回原版手枪", active: !!guideState.heavyWeapon },
+        { id: "rapidFire", name: "连发辅助", desc: "按住 B 键自动高频点射，松开即停，关闭恢复单发", active: !!guideState.rapidFire }
+      ];
+    },
+
+    setCheat: function(id, active) {
+      if (typeof id === "boolean") {
+        const on = id;
+        Object.keys(guideState).forEach(k => { guideState[k] = on; });
+        if (!on && nes && nes.cpu && nes.cpu.mem && nes.cpu.mem[0x06e2] === 1) {
+          nes.cpu.mem[0x06e2] = 0;
+        }
+        return;
+      }
+      if (id === "all") {
+        const on = !!active;
+        Object.keys(guideState).forEach(k => { guideState[k] = on; });
+        if (!on && nes && nes.cpu && nes.cpu.mem && nes.cpu.mem[0x06e2] === 1) {
+          nes.cpu.mem[0x06e2] = 0;
+        }
+        return;
+      }
+      if (Object.prototype.hasOwnProperty.call(guideState, id)) {
+        guideState[id] = !!active;
+        if (id === "heavyWeapon" && !guideState[id] && nes && nes.cpu && nes.cpu.mem && nes.cpu.mem[0x06e2] === 1) {
+          nes.cpu.mem[0x06e2] = 0;
+        }
+      }
     },
 
     connectRecordingAudio: function() {

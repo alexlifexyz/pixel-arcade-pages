@@ -238,7 +238,7 @@
     } catch (_) {}
   }
 
-  // 攻略走法特权状态与内存维护 (双向可开可关，默认关闭)
+  // 攻略辅助状态与内存维护 (双向可开可关，默认关闭)
   let guideNotesActive = false;
 
   function applyGuideNotesInTick() {
@@ -247,7 +247,7 @@
       const mem = nes.cpu.mem;
       if (!mem) return;
 
-      // 1. 废土资金储备 (9999999 G): 0x645D (3 字节 0x7F, 0x96, 0x98) 与 0x047A 镜像
+      // 1. 废土资金储备 (充沛资金): 0x645D (3 字节 0x7F, 0x96, 0x98) 与 0x047A 镜像
       mem[0x645D] = 0x7F;
       mem[0x645E] = 0x96;
       mem[0x645F] = 0x98;
@@ -263,7 +263,7 @@
         mem[0x64C6] = 0x03;
       }
 
-      // 3. 战车 SP 装甲加护 (1/2/3 号战车保持 9999 SP: 0x0F, 0x27)
+      // 3. 战车 SP 装甲加护 (1/2/3 号战车保持充沛 SP: 0x0F, 0x27)
       if (mem[0x0482] > 0 || mem[0x0483] > 0) {
         mem[0x0482] = 0x0F;
         mem[0x0483] = 0x27;
@@ -450,7 +450,7 @@
       return { w: SCREEN_WIDTH, h: SCREEN_HEIGHT };
     },
 
-    // 触摸按键分发与前缀规整化 (严禁盲目将 A/B 键绑定为 START 导致游戏中暂停卡死)
+    // 触摸按键分发与前缀规整化 (严禁盲目将 A/B 键绑定为 START 导致游戏中误暂停)
     setButton: function(btnId, isPressed) {
       if (!btnId) return;
       const norm = String(btnId || "").toLowerCase().replace(/^btn-/, "");
@@ -789,7 +789,7 @@
   var _stateOn = false;
   c.getCheats = function () {
     var cur = c.isGuideNotes ? !!c.isGuideNotes() : false;
-    return [{ id: 'bounty', name: '赏金猎人战备', desc: '保持充足赏金、战车装甲与炮弹补给', active: !!cur }];
+    return [{ id: 'bounty', name: '赏金猎人战备', desc: '保持充足赏金、战车装甲与补给', active: !!cur }];
   };
   c.setCheat = function (idOrBool, on) {
     var val = (typeof idOrBool === 'boolean') ? idOrBool : !!on;

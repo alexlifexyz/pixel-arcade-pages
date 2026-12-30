@@ -297,7 +297,7 @@
 
         // 多倍速推进
         if (typeof gba.tickPaced === 'function') {
-          gba.tickPaced(Math.max(1, Math.min(speedMultiplier, 3)));
+          return gba.tickPaced(Math.max(1, Math.min(speedMultiplier, 3))) !== false;
         } else {
           var steps = Math.max(1, Math.min(speedMultiplier, 3));
           for (var s = 0; s < steps; s++) { gba.step(); }

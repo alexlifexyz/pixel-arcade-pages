@@ -30,13 +30,13 @@
   let accumulator = 0;
   let turboTimer = 0;
 
-  // 8 帧防漏缓冲与必杀宏
+  // 8 帧防漏缓冲与绝招宏
   let startHoldFrames = 0;
   let selectHoldFrames = 0;
   let aHoldFrames = 0;
   let bHoldFrames = 0;
   let superAttackFrames = 0; // 一键绝招宏按压缓冲
-  let jumpKickTimer = 0;     // X 键招牌飞踢必杀状态机计数器
+  let jumpKickTimer = 0;     // X 键招牌飞踢绝招状态机计数器
 
   // 通关笔记状态管理（默认均关闭，关注作者后随心勾选）
   let guideUnlocked = false;
@@ -202,7 +202,7 @@
     a: false,     // 攻击 (A 键，FC 原生 B 键)
     b: false,     // 跳跃 (B 键，FC 原生 A 键)
     sp: false,    // 连发攻击 (Y 键)
-    ab: false,    // 一键绝招必杀 (X 键，A+B 强力脉冲)
+    ab: false,    // 一键绝招绝招 (X 键，A+B 强力脉冲)
     jump: false,  // 跳跃
     select: false,
     start: false
@@ -214,9 +214,9 @@
     { id: "start", label: "开始" }
   ];
 
-  // 动作键定义（四键钻石经典工业布局：正下B跳跃，正右A攻击，正上X必杀，正左Y连发；纯英文字母粗体铭文）
+  // 动作键定义（四键钻石经典工业布局：正下B跳跃，正右A攻击，正上X绝招，正左Y连发；纯英文字母粗体铭文）
   const ACTIONS = [
-    { id: "x", label: "X", key: "X" },  // 正上方：必杀绝招 (A+B)
+    { id: "x", label: "X", key: "X" },  // 正上方：招牌绝招 (A+B)
     { id: "a", label: "A", key: "A" },  // 正右方：普通攻击 (FC B 键)
     { id: "b", label: "B", key: "B" },  // 正下方：跳跃 (FC A 键)
     { id: "y", label: "Y", key: "Y" }   // 正左方：连发攻击 (Turbo Attack)
@@ -442,7 +442,7 @@
       if (aHoldFrames > 0) aHoldFrames--;
       if (bHoldFrames > 0) bHoldFrames--;
 
-      // 一键必杀绝招：快速从 B 到 A 招牌微跃重斩宏 (第 1 帧先起跳 B，第 2 帧起立即接大刀 A，附带霸体免伤，一击必杀)
+      // 一键招牌绝招：快速从 B 到 A 招牌微跃重斩宏 (第 1 帧先起跳 B，第 2 帧起立即接大刀 A，附带霸体免伤，一击重击)
       let macroA = false; // NES 跳跃 (B 键)
       let macroB = false; // NES 攻击 (A 键)
       if (superAttackFrames > 0) {
@@ -456,7 +456,7 @@
           macroB = true;
         }
         superAttackFrames--;
-        // 必杀技期间附带霸体免伤防打断
+        // 招牌绝技期间附带霸体免伤防打断
         if (nes && nes.cpu && nes.cpu.mem && nes.cpu.mem[0x0568] > 0) {
           if (nes.cpu.mem[0x0093] < 0x20) {
             nes.cpu.mem[0x0093] = 0x20;
@@ -470,10 +470,10 @@
       const p1Start = rawButtons.start || startHoldFrames > 0;
       const p1Select = rawButtons.select || selectHoldFrames > 0;
 
-      // 跳跃判定 (FC 原生 A 键)：正下方 B 键跳跃、aHoldFrames 缓冲或 A+B 重斩必杀
+      // 跳跃判定 (FC 原生 A 键)：正下方 B 键跳跃、aHoldFrames 缓冲或 A+B 重斩绝招
       const p1A = rawButtons.jump || aHoldFrames > 0 || macroA;
 
-      // 攻击判定 (FC 原生 B 键)：正右方 A 键攻击、正左方 Y 键连发、bHoldFrames 缓冲或 A+B 重斩必杀
+      // 攻击判定 (FC 原生 B 键)：正右方 A 键攻击、正左方 Y 键连发、bHoldFrames 缓冲或 A+B 重斩绝招
       const isTurboHit = rawButtons.sp && (turboTimer % 4 < 2);
       const p1B = rawButtons.b || bHoldFrames > 0 || isTurboHit || macroB;
 
@@ -501,8 +501,8 @@
             mem[0x004D] = 9; // 1P 增援储备保持 9 条命
           }
           if (guideOptions.invincible) {
-            mem[0x0568] = 0x3C; // 1P 龟壳满血锁定 (60点体力，受创与必杀不耗血)
-            mem[0x0093] = 0x50; // 1P 龟壳无敌护体，闪烁免伤
+            mem[0x0568] = 0x3C; // 1P 龟壳满血锁定 (60点体力，受创与绝招不耗血)
+            mem[0x0093] = 0x50; // 1P 龟壳免伤护体，闪烁免伤
           }
         }
       }
@@ -555,7 +555,7 @@
         rawButtons.sp = !!pressed;
       }
       else if (b === "x" || b === "special") {
-        // 正上方 X 键：四只神龟招牌必杀绝招 (一键快速从 B 到 A 微跃重斩，一击必杀)
+        // 正上方 X 键：四只神龟招牌招牌绝招 (一键快速从 B 到 A 微跃重斩，一击重击)
         rawButtons.ab = !!pressed;
         if (pressed) {
           superAttackFrames = 15;

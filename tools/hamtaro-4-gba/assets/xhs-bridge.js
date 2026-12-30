@@ -18,14 +18,21 @@
   'use strict';
 
   var STORAGE_MIN = 9460;
-  var VIBRATE_MIN = 9500;
   var WINDOW_MIN = 9490;
+  var VIBRATE_MIN = 9500;
+  var FOLLOW_MIN = 9510;
   var LEADERBOARD_MIN = 9510;
   var CLOUD_STORAGE_MIN = 9510;
+  var SHARE_MIN = 9530;
+  var REWARD_MIN = 9533;
+  var KEEP_SCREEN_ON_MIN = 9550;
+  var CAPSULE_MIN = 9550;
+  var MEDIA_SAVE_MIN = 9560;
 
   var hasWindow = typeof window !== 'undefined';
   var isXhs = hasWindow && typeof window.xhs !== 'undefined';
   var version = -1;
+  var cachedLaunchOptions = null;
   var versionPromise = null;
 
   function miniTool() {
@@ -33,14 +40,27 @@
     return window.xhs.miniTool || null;
   }
 
+  // preview.py 只往开发态预览 ZIP 注入该标志；正式包始终不含此标志。
+  // 开发态不调用需发布配置授权的高级能力，避免容器原生权限提示干扰真机验收。
+  function isPreviewMode() {
+    return !!(hasWindow && window.XHS_PREVIEW_MODE === true);
+  }
+
   function readBuildVersion(launchOptions) {
     var env = launchOptions && launchOptions.miniToolEnv;
     return Number(env && env.buildVersion) || 0;
   }
 
+  function readSyncLaunchOptions() {
+    if (!hasWindow) return null;
+    return (window.xhs && window.xhs.launchOptions) || (window.$xhs && window.$xhs.launchOptions) || null;
+  }
+
   function syncVersion() {
     try {
-      return Math.floor(readBuildVersion(window.xhs && window.xhs.launchOptions) / 1000);
+      var opts = readSyncLaunchOptions();
+      if (opts && typeof opts === 'object') cachedLaunchOptions = opts;
+      return Math.floor(readBuildVersion(opts) / 1000);
     } catch (e) {
       return 0;
     }
@@ -62,20 +82,33 @@
       return versionPromise;
     }
     versionPromise = new Promise(function (resolve) {
+      var settled = false;
+      var timer = null;
+      var finish = function (res) {
+        if (settled) return;
+        settled = true;
+        if (timer) clearTimeout(timer);
+        if (res && typeof res === 'object') cachedLaunchOptions = res;
+        version = Math.floor(readBuildVersion(res) / 1000);
+        resolve(version);
+      };
+      timer = setTimeout(function () {
+        finish(null);
+      }, 2000);
       try {
-        tool.getLaunchOptions({
-          success: function (res) {
-            version = Math.floor(readBuildVersion(res) / 1000);
-            resolve(version);
-          },
+        var ret = tool.getLaunchOptions({
+          success: finish,
           fail: function () {
-            version = 0;
-            resolve(0);
+            finish(null);
           }
         });
+        if (ret && typeof ret.then === 'function') {
+          ret.then(finish, function () {
+            finish(null);
+          });
+        }
       } catch (e) {
-        version = 0;
-        resolve(0);
+        finish(null);
       }
     });
     return versionPromise;
@@ -83,7 +116,168 @@
 
   function can(name, min) {
     var tool = miniTool();
-    return !!tool && typeof tool[name] === 'function' && version >= min;
+    return !!tool && typeof tool[name] === 'function' && version >= Number(min || 0);
+  }
+
+  function getVersion() {
+    if (version >= 0) return version;
+    var v = syncVersion();
+    if (v > 0) version = v;
+    return v;
+  }
+
+  function isClientVersionAtLeast(min) {
+    var target = Number(min) || 0;
+    return ready().then(function (v) {
+      return v >= target;
+    });
+  }
+
+  function getLaunchOptions() {
+    return ready().then(function () {
+      return cachedLaunchOptions;
+    });
+  }
+
+  function pickBoolFlag(obj, keys) {
+    if (!obj || typeof obj !== 'object') return null;
+    for (var i = 0; i < keys.length; i++) {
+      var val = obj[keys[i]];
+      if (typeof val === 'boolean') return val;
+      if (val === 1 || val === '1' || val === 'true') return true;
+      if (val === 0 || val === '0' || val === 'false') return false;
+    }
+    return null;
+  }
+
+  function readQueryFlag(name) {
+    try {
+      if (!hasWindow || !window.location || !window.location.search) return null;
+      var q = new URLSearchParams(window.location.search);
+      var raw = q.get(name);
+      if (raw === '1' || raw === 'true') return true;
+      if (raw === '0' || raw === 'false') return false;
+    } catch (e) {}
+    return null;
+  }
+
+  function readRewardConfig() {
+    var qFlag = readQueryFlag('reward');
+    if (qFlag !== null) return { mode: qFlag ? 'force_on' : 'force_off', enabled: qFlag };
+
+    if (hasWindow && typeof window.XHS_REWARD_ENABLED === 'boolean') {
+      return { mode: 'global', enabled: window.XHS_REWARD_ENABLED };
+    }
+
+    var cfg = hasWindow ? (window.GGEMU_CONFIG || window.CONFIG || window.APP_CONFIG || null) : null;
+    if (cfg && typeof cfg.rewardEnabled === 'boolean') {
+      return { mode: 'config', enabled: cfg.rewardEnabled };
+    }
+
+    var keys = ['rewardEnabled', 'enableReward', 'rewardAuthorEnabled', 'canReward', 'rewardSwitch'];
+    if (cachedLaunchOptions) {
+      var direct = pickBoolFlag(cachedLaunchOptions, keys);
+      if (direct !== null) return { mode: 'launch_options', enabled: direct };
+      var envFlag = pickBoolFlag(cachedLaunchOptions.miniToolEnv, keys);
+      if (envFlag !== null) return { mode: 'launch_env', enabled: envFlag };
+      var pubFlag = pickBoolFlag(cachedLaunchOptions.publishConfig || cachedLaunchOptions.extConfig, keys);
+      if (pubFlag !== null) return { mode: 'launch_publish', enabled: pubFlag };
+    }
+
+    if (cfg && cfg.rewardEnabled === 'auto') {
+      return { mode: 'auto', enabled: true };
+    }
+
+    return { mode: 'auto_default', enabled: true };
+  }
+
+  function invokeMiniToolApi(apiName, params, timeoutMs) {
+    return new Promise(function (resolve) {
+      var tool = miniTool();
+      if (!tool || typeof tool[apiName] !== 'function') {
+        resolve({ ok: false, reason: 'unavailable', errMsg: apiName + ' unavailable' });
+        return;
+      }
+      var settled = false;
+      var timer = null;
+      var finish = function (payload) {
+        if (settled) return;
+        settled = true;
+        if (timer) clearTimeout(timer);
+        resolve(payload);
+      };
+      if (timeoutMs && timeoutMs > 0) {
+        timer = setTimeout(function () {
+          finish({ ok: false, reason: 'timeout', errMsg: apiName + ':timeout' });
+        }, timeoutMs);
+      }
+      var args = {};
+      if (params && typeof params === 'object') {
+        for (var k in params) {
+          if (Object.prototype.hasOwnProperty.call(params, k)) args[k] = params[k];
+        }
+      }
+      args.success = function (res) {
+        var msg = (res && res.errMsg) || (apiName + ':ok');
+        finish({ ok: true, data: res || {}, errMsg: msg });
+      };
+      args.fail = function (err) {
+        var msg = (err && err.errMsg) || (apiName + ':fail');
+        var code = err && typeof err.errCode === 'number' ? err.errCode : undefined;
+        finish({ ok: false, reason: 'fail', errCode: code, errMsg: msg, error: err });
+      };
+      try {
+        var ret = tool[apiName](args);
+        if (ret && typeof ret.then === 'function') {
+          ret.then(args.success, args.fail);
+        }
+      } catch (e) {
+        finish({ ok: false, reason: 'exception', errMsg: (e && e.message) || (apiName + ':exception') });
+      }
+    });
+  }
+
+  var navigateInFlight = false;
+  if (hasWindow && typeof document !== 'undefined') {
+    document.addEventListener('visibilitychange', function () {
+      if (document.visibilityState === 'visible') navigateInFlight = false;
+    });
+    window.addEventListener('pageshow', function () {
+      navigateInFlight = false;
+    });
+  }
+
+  function utf8ByteLength(str) {
+    if (typeof TextEncoder !== 'undefined') {
+      return new TextEncoder().encode(str).length;
+    }
+    try {
+      return unescape(encodeURIComponent(str)).length;
+    } catch (e) {
+      return str.length * 3;
+    }
+  }
+
+  function isPlainJsonObject(val) {
+    return Object.prototype.toString.call(val) === '[object Object]';
+  }
+
+  function extractReferrer(opts) {
+    var biz = opts && opts.miniToolBizQuery;
+    var ref = biz && biz.referrerInfo;
+    if (!ref || typeof ref !== 'object') return null;
+    var extra = isPlainJsonObject(ref.extraData) ? ref.extraData : {};
+    return {
+      appId: typeof ref.appId === 'string' ? ref.appId : '',
+      extraData: extra
+    };
+  }
+
+  function classifyNavigateError(errCode) {
+    // 10101(校验超时) / 15201(网络或服务异常) 允许重试，其余按不可恢复或需改配置处理
+    var retryable = errCode === 10101 || errCode === 15201;
+    var keepDisabled = errCode === 10001 || errCode === 10002 || errCode === 10003;
+    return { retryable: retryable, keepDisabled: keepDisabled };
   }
 
   function quiet() {}
@@ -117,7 +311,12 @@
 
   return {
     isXhs: isXhs,
+    isPreviewMode: isPreviewMode,
     ready: ready,
+    can: can,
+    getVersion: getVersion,
+    isClientVersionAtLeast: isClientVersionAtLeast,
+    getLaunchOptions: getLaunchOptions,
 
     /** 写入：浏览器缓存留一份同步副本；9.46+ 同时写容器 Storage（JSON 字符串）。 */
     setItem: function (key, value) {
@@ -214,7 +413,7 @@
       saveGameLocalRecord(board, score);
       return ready().then(function () {
         var tool = miniTool();
-        if (can('submitScore', LEADERBOARD_MIN) && typeof tool.submitScore === 'function') {
+        if (!isPreviewMode() && can('submitScore', LEADERBOARD_MIN) && typeof tool.submitScore === 'function') {
           return new Promise(function (resolve) {
             try {
               tool.submitScore({
@@ -245,63 +444,94 @@
     getRankList: function (params) {
       var board = (params && params.board) || 1;
       var period = (params && params.period) || 'day';
+      var realOnly = !!(params && params.realOnly);
       return ready().then(function () {
         var tool = miniTool();
-        if (can('getRankList', LEADERBOARD_MIN) && typeof tool.getRankList === 'function') {
+        if (!isPreviewMode() && can('getRankList', LEADERBOARD_MIN) && typeof tool.getRankList === 'function') {
           return new Promise(function (resolve) {
             try {
               tool.getRankList({
                 board: board,
                 period: period,
                 success: function (res) {
-                  if (res && res.data && res.data.length > 0) {
+                  var list = (res && Array.isArray(res.data)) ? res.data : [];
+                  if (realOnly) {
+                    resolve({ data: list, source: 'cloud' });
+                  } else if (list.length > 0) {
                     resolve(res);
                   } else {
-                    resolve({ data: getMockRankList(board) });
+                    resolve({ data: getMockRankList(board), source: 'local' });
                   }
                 },
-                fail: function () {
-                  resolve({ data: getMockRankList(board) });
+                fail: function (err) {
+                  if (realOnly) {
+                    resolve({ data: [], source: 'error', errMsg: (err && (err.errMsg || err.message)) || 'getRankList failed' });
+                  } else {
+                    resolve({ data: getMockRankList(board), source: 'local' });
+                  }
                 }
               });
             } catch (e) {
-              resolve({ data: getMockRankList(board) });
+              if (realOnly) {
+                resolve({ data: [], source: 'error', errMsg: String(e || 'getRankList exception') });
+              } else {
+                resolve({ data: getMockRankList(board), source: 'local' });
+              }
             }
           });
         } else {
-          return Promise.resolve({ data: getMockRankList(board) });
+          if (realOnly) {
+            return Promise.resolve({ data: [], source: 'unavailable', errMsg: 'getRankList unavailable' });
+          }
+          return Promise.resolve({ data: getMockRankList(board), source: 'local' });
         }
       });
     },
 
     /**
      * 查询玩家本人的排行榜排名与成绩（9.51+ 内测能力）。
-     * @param {{ board?: number, period?: 'all'|'month'|'week'|'day' }} params
+     * @param {{ board?: number, period?: 'all'|'month'|'week'|'day', realOnly?: boolean }} params
      * @returns {Promise<{ status: 'EXACT'|'OVER_LIMIT'|'NO_SCORE'|'NOT_PARTICIPATING', rank: number|null, score: number|null }>}
      */
     getMyRank: function (params) {
       var board = (params && params.board) || 1;
       var period = (params && params.period) || 'day';
+      var realOnly = !!(params && params.realOnly);
       return ready().then(function () {
         var tool = miniTool();
-        if (can('getMyRank', LEADERBOARD_MIN) && typeof tool.getMyRank === 'function') {
+        if (!isPreviewMode() && can('getMyRank', LEADERBOARD_MIN) && typeof tool.getMyRank === 'function') {
           return new Promise(function (resolve) {
             try {
               tool.getMyRank({
                 board: board,
                 period: period,
                 success: function (res) {
-                  resolve(res || getMockMyRank(board));
+                  if (realOnly) {
+                    resolve(res ? Object.assign({ source: 'cloud' }, res) : { status: 'NO_SCORE', rank: null, score: null, source: 'cloud' });
+                  } else {
+                    resolve(res || getMockMyRank(board));
+                  }
                 },
-                fail: function () {
-                  resolve(getMockMyRank(board));
+                fail: function (err) {
+                  if (realOnly) {
+                    resolve({ status: 'UNAVAILABLE', rank: null, score: null, source: 'error', errMsg: (err && (err.errMsg || err.message)) || 'getMyRank failed' });
+                  } else {
+                    resolve(getMockMyRank(board));
+                  }
                 }
               });
             } catch (e) {
-              resolve(getMockMyRank(board));
+              if (realOnly) {
+                resolve({ status: 'UNAVAILABLE', rank: null, score: null, source: 'error', errMsg: String(e || 'getMyRank exception') });
+              } else {
+                resolve(getMockMyRank(board));
+              }
             }
           });
         } else {
+          if (realOnly) {
+            return Promise.resolve({ status: 'UNAVAILABLE', rank: null, score: null, source: 'unavailable' });
+          }
           return Promise.resolve(getMockMyRank(board));
         }
       });
@@ -315,7 +545,7 @@
       var items = params && params.items;
       return ready().then(function () {
         var tool = miniTool();
-        if (can('addCloudStorage', CLOUD_STORAGE_MIN) && typeof tool.addCloudStorage === 'function') {
+        if (!isPreviewMode() && can('addCloudStorage', CLOUD_STORAGE_MIN) && typeof tool.addCloudStorage === 'function') {
           return new Promise(function (resolve, reject) {
             tool.addCloudStorage({
               collection: collection,
@@ -342,7 +572,7 @@
       var collection = params && params.collection;
       return ready().then(function () {
         var tool = miniTool();
-        if (can('queryCloudStorage', CLOUD_STORAGE_MIN) && typeof tool.queryCloudStorage === 'function') {
+        if (!isPreviewMode() && can('queryCloudStorage', CLOUD_STORAGE_MIN) && typeof tool.queryCloudStorage === 'function') {
           return new Promise(function (resolve) {
             tool.queryCloudStorage({
               collection: collection,
@@ -369,7 +599,7 @@
     getUserProfile: function () {
       return ready().then(function () {
         var tool = miniTool();
-        if (!tool) {
+        if (!tool || isPreviewMode()) {
           var cached = readLocal('xhs_user_profile');
           return Promise.resolve(cached);
         }
@@ -413,6 +643,448 @@
             }
           } else {
             resolve(readLocal('xhs_user_profile'));
+          }
+        });
+      });
+    },
+
+    /**
+     * 云存储：整行覆盖更新记录（9.51+ 内测能力）
+     */
+    updateCloudStorage: function (params) {
+      var collection = params && params.collection;
+      var items = params && params.items;
+      return ready().then(function () {
+        var tool = miniTool();
+        if (!isPreviewMode() && can('updateCloudStorage', CLOUD_STORAGE_MIN) && typeof tool.updateCloudStorage === 'function') {
+          return new Promise(function (resolve) {
+            try {
+              tool.updateCloudStorage({
+                collection: collection,
+                items: items,
+                success: resolve,
+                fail: function () {
+                  writeLocal('xhs_cloud_' + collection, JSON.stringify(items));
+                  resolve({ data: [{ id: 'local_' + Date.now(), status: 'SUCCESS' }] });
+                }
+              });
+            } catch (e) {
+              writeLocal('xhs_cloud_' + collection, JSON.stringify(items));
+              resolve({ data: [{ id: 'local_' + Date.now(), status: 'SUCCESS' }] });
+            }
+          });
+        }
+        writeLocal('xhs_cloud_' + collection, JSON.stringify(items));
+        return Promise.resolve({ data: [{ id: 'local_' + Date.now(), status: 'SUCCESS' }] });
+      });
+    },
+
+    /**
+     * 云存储：删除记录（9.51+ 内测能力）
+     */
+    removeCloudStorage: function (params) {
+      var collection = params && params.collection;
+      var ids = params && params.ids;
+      return ready().then(function () {
+        var tool = miniTool();
+        if (!isPreviewMode() && can('removeCloudStorage', CLOUD_STORAGE_MIN) && typeof tool.removeCloudStorage === 'function') {
+          return new Promise(function (resolve) {
+            try {
+              tool.removeCloudStorage({
+                collection: collection,
+                ids: ids,
+                success: resolve,
+                fail: function () {
+                  resolve({ data: [] });
+                }
+              });
+            } catch (e) {
+              resolve({ data: [] });
+            }
+          });
+        }
+        return Promise.resolve({ data: [] });
+      });
+    },
+
+    /**
+     * Promise 版窗口信息（9.49+；9.55+ 胶囊容器含 menuButtons.capsule 与 gestureArea）。
+     */
+    getWindowInfoAsync: function () {
+      return ready().then(function () {
+        if (!can('getWindowInfo', WINDOW_MIN)) return null;
+        return invokeMiniToolApi('getWindowInfo', {}, 3000).then(function (res) {
+          return res && res.ok ? res.data : null;
+        });
+      });
+    },
+
+    /**
+     * 获取右上角原生胶囊矩形（9.55+ 胶囊容器返回，否则返回 null）。
+     */
+    getCapsuleRect: function () {
+      return this.getWindowInfoAsync().then(function (info) {
+        if (!info || !info.menuButtons) return null;
+        if (info.menuButtons.capsule) return info.menuButtons.capsule;
+        return null;
+      });
+    },
+
+    /**
+     * 分享小工具卡片或图片（9.53+，仅全屏容器可用，每用户每天最多 10 次）。
+     * @param {{ type?: 'card'|'image', image_resource?: string }} params
+     */
+    share: function (params) {
+      var type = (params && params.type) === 'image' ? 'image' : 'card';
+      var img = params && params.image_resource;
+      if (type === 'image' && !img) {
+        return Promise.resolve({ ok: false, errCode: 10001, reason: 'invalid_params', errMsg: 'image_resource required' });
+      }
+      var payload = { type: type };
+      if (type === 'image') payload.image_resource = img;
+      return ready().then(function () {
+        if (!can('share', SHARE_MIN)) {
+          return { ok: false, reason: 'unavailable', errMsg: 'share unavailable' };
+        }
+        return invokeMiniToolApi('share', payload, 12000);
+      });
+    },
+
+    /**
+     * 屏幕常亮开关（9.55+，防止长时游玩自动锁屏）。
+     * @param {boolean} keepScreenOn
+     */
+    setKeepScreenOn: function (keepScreenOn) {
+      if (typeof keepScreenOn !== 'boolean') {
+        return Promise.resolve({ ok: false, errCode: 10001, reason: 'invalid_params', errMsg: 'keepScreenOn must be boolean' });
+      }
+      return ready().then(function () {
+        if (!can('setKeepScreenOn', KEEP_SCREEN_ON_MIN)) {
+          return { ok: false, reason: 'unavailable', errMsg: 'setKeepScreenOn unavailable' };
+        }
+        return invokeMiniToolApi('setKeepScreenOn', { keepScreenOn: keepScreenOn }, 4000);
+      });
+    },
+
+    /**
+     * 统一媒体保存（9.56+ 支持图片/视频/Live Photo 批量保存，低版本单图回退 saveImageToPhotosAlbum）。
+     * @param {Array<{ type: 'image'|'video'|'livePhoto', filePath?: string, coverFilePath?: string, videoFilePath?: string }>} items
+     */
+    saveMediaToPhotosAlbum: function (items) {
+      if (!Array.isArray(items) || !items.length) {
+        return Promise.resolve({ ok: false, errCode: 10001, reason: 'invalid_params', errMsg: 'items must be non-empty array' });
+      }
+      return ready().then(function () {
+        var tool = miniTool();
+        if (can('saveMediaToPhotosAlbum', MEDIA_SAVE_MIN)) {
+          return invokeMiniToolApi('saveMediaToPhotosAlbum', { items: items }, 15000);
+        }
+        if (items.length === 1 && items[0] && items[0].type === 'image' && items[0].filePath &&
+            tool && typeof tool.saveImageToPhotosAlbum === 'function') {
+          return invokeMiniToolApi('saveImageToPhotosAlbum', { filePath: items[0].filePath }, 15000).then(function (res) {
+            if (res && res.ok) {
+              res.data = { errMsg: 'saveMediaToPhotosAlbum:ok', results: [{ index: 0, errCode: 0, errMsg: 'ok' }] };
+            }
+            return res;
+          });
+        }
+        return { ok: false, reason: 'unavailable', errMsg: 'saveMediaToPhotosAlbum unavailable' };
+      });
+    },
+
+    /**
+     * 检测赞赏功能是否可用（9.53.3+ 且存在原生方法，并结合发布配置开关）。
+     */
+    canReward: function () {
+      return ready().then(function (v) {
+        if (isPreviewMode()) {
+          return { available: false, supported: false, configured: false, mode: 'preview', version: v, reason: 'preview_mode' };
+        }
+        var cfg = readRewardConfig();
+        var tool = miniTool();
+        var hasMethod = !!tool && typeof tool.rewardAuthor === 'function';
+        var versionOk = v >= REWARD_MIN;
+        var forceOn = cfg.mode === 'force_on';
+        var supported = forceOn || (versionOk && hasMethod);
+        var configured = cfg.enabled === true;
+        var reason = 'ok';
+        if (!versionOk && !forceOn) reason = 'version_too_low';
+        else if (!hasMethod && !forceOn) reason = 'method_missing';
+        else if (!configured) reason = 'config_disabled';
+        return {
+          available: supported && configured,
+          supported: supported,
+          configured: configured,
+          mode: cfg.mode,
+          version: v,
+          reason: reason
+        };
+      });
+    },
+
+    /**
+     * 调起作者赞赏面板（9.53.3+ 内测能力；不返回实际支付金额，仅触发面板）。
+     */
+    rewardAuthor: function (options) {
+      var timeoutMs = (options && options.timeoutMs) || 15000;
+      if (isPreviewMode()) {
+        return Promise.resolve({ ok: false, reason: 'preview_mode', errMsg: 'rewardAuthor disabled in preview' });
+      }
+      return ready().then(function (v) {
+        var tool = miniTool();
+        if (v < REWARD_MIN || !tool || typeof tool.rewardAuthor !== 'function') {
+          return { ok: false, reason: 'unavailable', errMsg: 'rewardAuthor unavailable' };
+        }
+        return invokeMiniToolApi('rewardAuthor', {}, timeoutMs);
+      });
+    },
+
+    /**
+     * 设置关闭容器时是否允许拉起赞赏挽留（9.53.3+ 内测能力，必须传严格 boolean，仅当前容器有效）。
+     * @param {boolean} enabled
+     */
+    setCloseRetentionEnabled: function (enabled) {
+      if (typeof enabled !== 'boolean') {
+        return Promise.resolve({ ok: false, errCode: 10001, reason: 'invalid_params', errMsg: 'enabled must be boolean' });
+      }
+      if (isPreviewMode()) {
+        return Promise.resolve({ ok: false, reason: 'preview_mode', errMsg: 'setCloseRetentionEnabled disabled in preview' });
+      }
+      return ready().then(function (v) {
+        var tool = miniTool();
+        if (v < REWARD_MIN || !tool || typeof tool.setCloseRetentionEnabled !== 'function') {
+          return { ok: false, reason: 'unavailable', errMsg: 'setCloseRetentionEnabled unavailable' };
+        }
+        return invokeMiniToolApi('setCloseRetentionEnabled', { enabled: enabled }, 4000);
+      });
+    },
+
+    /**
+     * 检测容器是否支持免费版跳转到独立付费版小工具（navigateToMiniTool）。
+     * 官方未限定统一版本号，直接以 window.xhs.miniTool.navigateToMiniTool 函数存在为准。
+     */
+    canNavigateToMiniTool: function () {
+      return ready().then(function (v) {
+        var tool = miniTool();
+        var supported = !!tool && typeof tool.navigateToMiniTool === 'function';
+        var reason = supported ? 'ok' : (isXhs ? 'method_missing' : 'not_xhs');
+        return {
+          available: supported,
+          supported: supported,
+          version: v,
+          reason: reason
+        };
+      });
+    },
+
+    /**
+     * 跳转到同实名认证主体下的目标小工具（如免费版 -> 付费高级版）。
+     * @param {{ appId: string, extraData?: Object, timeoutMs?: number }} params
+     */
+    navigateToMiniTool: function (params) {
+      var appId = params && typeof params.appId === 'string' ? params.appId.trim() : '';
+      if (!appId || appId.length > 128 || !/^[A-Za-z0-9-]+$/.test(appId)) {
+        return Promise.resolve({
+          ok: false,
+          errCode: 10001,
+          reason: 'invalid_params',
+          retryable: false,
+          keepDisabled: true,
+          errMsg: 'appId must be 1-128 chars of letters, digits, or -'
+        });
+      }
+
+      var hasExtra = !!(params && params.extraData !== undefined && params.extraData !== null);
+      var payload = { appId: appId };
+      if (hasExtra) {
+        if (!isPlainJsonObject(params.extraData)) {
+          return Promise.resolve({
+            ok: false,
+            errCode: 10001,
+            reason: 'invalid_params',
+            retryable: false,
+            keepDisabled: true,
+            errMsg: 'extraData must be a plain JSON object'
+          });
+        }
+        var serialized;
+        try {
+          serialized = JSON.stringify(params.extraData);
+        } catch (e) {
+          return Promise.resolve({
+            ok: false,
+            errCode: 10001,
+            reason: 'invalid_params',
+            retryable: false,
+            keepDisabled: true,
+            errMsg: 'extraData must be JSON serializable'
+          });
+        }
+        if (typeof serialized !== 'string' || utf8ByteLength(serialized) > 8192) {
+          return Promise.resolve({
+            ok: false,
+            errCode: 10001,
+            reason: 'invalid_params',
+            retryable: false,
+            keepDisabled: true,
+            errMsg: 'extraData exceeds 8 KiB limit'
+          });
+        }
+        payload.extraData = params.extraData;
+      }
+
+      if (navigateInFlight) {
+        return Promise.resolve({
+          ok: false,
+          errCode: 30101,
+          reason: 'in_flight',
+          retryable: false,
+          keepDisabled: false,
+          errMsg: 'navigateToMiniTool already in flight'
+        });
+      }
+
+      var timeoutMs = (params && params.timeoutMs) || 5000;
+      navigateInFlight = true;
+      return ready().then(function () {
+        var tool = miniTool();
+        if (!tool || typeof tool.navigateToMiniTool !== 'function') {
+          navigateInFlight = false;
+          return {
+            ok: false,
+            errCode: 10002,
+            reason: 'unavailable',
+            retryable: false,
+            keepDisabled: true,
+            errMsg: 'navigateToMiniTool unavailable'
+          };
+        }
+        return invokeMiniToolApi('navigateToMiniTool', payload, timeoutMs).then(function (res) {
+          navigateInFlight = false;
+          if (res && res.ok) return res;
+          var code = res && typeof res.errCode === 'number' ? res.errCode : undefined;
+          if (res && res.reason === 'timeout' && code === undefined) code = 10101;
+          var flags = classifyNavigateError(code);
+          return {
+            ok: false,
+            errCode: code,
+            reason: (res && res.reason) || 'fail',
+            retryable: flags.retryable,
+            keepDisabled: flags.keepDisabled,
+            errMsg: (res && res.errMsg) || 'navigateToMiniTool:fail',
+            error: res && res.error
+          };
+        }, function (err) {
+          navigateInFlight = false;
+          return {
+            ok: false,
+            reason: 'exception',
+            retryable: true,
+            keepDisabled: false,
+            errMsg: (err && err.message) || 'navigateToMiniTool:exception'
+          };
+        });
+      });
+    },
+
+    /**
+     * 在目标（付费）小工具启动时读取来源免费版 appId 与透传 extraData。
+     * 优先读同步 launchOptions，缺失时自动回退异步 getLaunchOptions。
+     * @returns {Promise<{ appId: string, extraData: Object }|null>}
+     */
+    getReferrerInfo: function () {
+      try {
+        var syncOpts = readSyncLaunchOptions();
+        var syncRef = extractReferrer(syncOpts);
+        if (syncRef) return Promise.resolve(syncRef);
+      } catch (e) {}
+      return getLaunchOptions().then(function (opts) {
+        return extractReferrer(opts);
+      });
+    },
+
+    /**
+     * 检查当前容器是否支持拉起评论编辑器 (interactionOpenApi，客户端 9.49+)
+     * @returns {Promise<{ available: boolean, version: number }>}
+     */
+    canPostComment: function () {
+      return ready().then(function (v) {
+        var tool = miniTool();
+        var hasFn = !!tool && typeof tool.interactionOpenApi === 'function';
+        return {
+          available: hasFn && (!v || v >= 9490),
+          version: v || 0
+        };
+      });
+    },
+
+    /**
+     * 携带评论草稿（及可选本地临时图片、状态快照）直接拉起笔记评论编辑器
+     * @param {{ content?: string, imagePath?: string, snapshotInfo?: Object|string, saveToAlbum?: boolean, timeoutMs?: number }} params
+     * @returns {Promise<{ ok: boolean, data?: Object, reason?: string, errMsg?: string }>}
+     */
+    postComment: function (params) {
+      var opts = params || {};
+      return ready().then(function () {
+        var tool = miniTool();
+        if (!tool || typeof tool.interactionOpenApi !== 'function') {
+          return { ok: false, reason: 'unavailable', errMsg: 'interactionOpenApi unavailable' };
+        }
+        var payload = { action: 'post_comment' };
+        if (opts.content != null && String(opts.content).trim()) {
+          payload.content = String(opts.content).trim();
+        }
+        if (opts.imagePath && String(opts.imagePath).trim()) {
+          payload.media_bean = [{
+            media_type: 'image',
+            cover_image_url: String(opts.imagePath).trim()
+          }];
+        }
+        if (opts.snapshotInfo != null) {
+          try {
+            var snapStr = typeof opts.snapshotInfo === 'string'
+              ? opts.snapshotInfo
+              : JSON.stringify(opts.snapshotInfo);
+            if (snapStr && utf8ByteLength(snapStr) <= 2048) {
+              payload.miniToolSnapshotInfo = snapStr;
+            }
+          } catch (e) {}
+        }
+        return new Promise(function (resolve) {
+          var done = false;
+          var timer = setTimeout(function () {
+            if (!done) { done = true; resolve({ ok: false, routed: false, reason: 'timeout', errMsg: 'interactionOpenApi timeout' }); }
+          }, opts.timeoutMs || 4000);
+          var ok = function (res) {
+            if (done) return;
+            done = true;
+            clearTimeout(timer);
+            if (res && typeof res === 'object' && res.routed === false) {
+              resolve({ ok: false, routed: false, reason: 'not_routed', data: res, errMsg: 'comment route unavailable' });
+              return;
+            }
+            resolve({ ok: true, routed: true, data: res });
+          };
+          var fail = function (err) {
+            if (!done) {
+              done = true;
+              clearTimeout(timer);
+              resolve({ ok: false, routed: false, reason: 'fail', errMsg: (err && (err.errMsg || err.message)) || String(err || 'fail') });
+            }
+          };
+          var callArgs = {
+            payload: payload,
+            saveToAlbum: opts.saveToAlbum !== undefined ? !!opts.saveToAlbum : false,
+            success: ok,
+            fail: fail
+          };
+          try {
+            var ret = tool.interactionOpenApi(callArgs);
+            if (ret && typeof ret.then === 'function') {
+              ret.then(ok, fail);
+            }
+          } catch (e) {
+            fail(e);
           }
         });
       });

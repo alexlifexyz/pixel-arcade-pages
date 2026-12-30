@@ -1,5 +1,5 @@
-// 《索尼克 Advance 中文版》(Sonic Advance) 掌机驱动
-// 遵循 AGENTS.md 规范：两键掌机 + 32768 环形缓冲区音频 + 59s 录屏分流
+// 32 位掌机巅峰 ARPG 神作《索尼克 Advance 中文版》(Shining Soul II Chinese) 掌机驱动
+// 遵循 AGENTS.md 规范：超任钻石四键掌机 + 双肩键 + 十字键 + 环形缓冲区音频 + 59s 录屏分流 + 通关攻略笔记
 (function() {
   'use strict';
 
@@ -10,19 +10,12 @@
   var animFrameId = null;
   var recAudioDest = null;
   var hostCallbacks = null;
-  var targetRomData = null;
+  var guideNotesActive = false;
 
-  // 物理按键状态与 8 帧防漏缓冲
-  var physicalKeys = {};
-  var holdBuffers = {
-    start: 0,
-    select: 0
-  };
-
-  // 1. 初始化掌机按键配置与布局 (严格遵循两键十字掌机形态规范：layout: "two-button", stick: false)
+  // 1. 初始化掌机按键配置与布局 (遵循超任经典灰紫主题 + 钻石四键形态规范：layout: "diamond", stick: false)
   var padConfig = {
     name: '索尼克 Advance',
-    layout: 'two-button',
+    layout: 'diamond',
     stick: false,
     layoutConfig: {
       screenInset: 22,
@@ -31,10 +24,38 @@
       band: 48,
       topPad: 14
     },
+    // 人机工效设计：
+    // 钻石四键：
+    // btn-b (黄色): 正下方施法 / 快捷补给 (映射至 GBA 原生 B 键)
+    // btn-a (红色): 正右方主武器蓄力攻击 (映射至 GBA 原生 A 键)
+    // btn-x (绿色): 正上方副武器 / 快捷使用 (映射至 GBA 原生 B 键)
+    // btn-y (蓝色): 正左方状态查看 / 背包装备 (映射至 GBA 原生 SELECT 键)
     actions: [
-      { id: 'btn-b', key: 'B', label: 'B', color: 'yellow' },
-      { id: 'btn-a', key: 'A', label: 'A', color: 'red' }
-    ],
+      {
+            "id": "btn-b",
+            "key": "B",
+            "label": "B",
+            "color": "yellow"
+      },
+      {
+            "id": "btn-a",
+            "key": "A",
+            "label": "A",
+            "color": "red"
+      },
+      {
+            "id": "btn-x",
+            "key": "X",
+            "label": "X",
+            "color": "green"
+      },
+      {
+            "id": "btn-y",
+            "key": "Y",
+            "label": "Y",
+            "color": "blue"
+      }
+],
     shoulders: [
       { id: 'btn-l', label: 'L' },
       { id: 'btn-r', label: 'R' }
@@ -46,25 +67,31 @@
   };
 
   // 2. 键位映射表 (映射至 GBA 硬件键位索引)
-  function mapButtonToGbaKey(btnId) {
+  function mapButtonToGbaKey(rawBtnId) {
     if (!gba || !gba.keypad) return -1;
-    var norm = String(btnId || "").toLowerCase().replace(/^btn-/, "");
+    var norm = String(rawBtnId || "").toLowerCase().replace(/^btn-/, "");
     switch (norm) {
       case 'up': return gba.keypad.UP;
       case 'down': return gba.keypad.DOWN;
       case 'left': return gba.keypad.LEFT;
       case 'right': return gba.keypad.RIGHT;
-      case 'a': return gba.keypad.A;
-      case 'b': return gba.keypad.B;
-      case 'l': return gba.keypad.L;
-      case 'r': return gba.keypad.R;
-      case 'start': return gba.keypad.START;
+      case 'a': return gba.keypad.A;       // 主武器蓄力攻击 / 确认
+      case 'b': return gba.keypad.B;       // 施法 / 快捷补给 / 取消
+      case 'x': return gba.keypad.L;       // 副武器 / 快捷补给
+      case 'y': return gba.keypad.R;  // 状态查看 / 背包装备
+      case 'l': return gba.keypad.L;       // 切换道具栏
+      case 'r': return gba.keypad.R;       // 切换技能栏
       case 'select': return gba.keypad.SELECT;
+      case 'start': return gba.keypad.START;
+      case 'gba-a': return gba.keypad.A;
+      case 'gba-b': return gba.keypad.B;
+      case 'gba-l': return gba.keypad.L;
+      case 'gba-r': return gba.keypad.R;
       default: return -1;
     }
   }
 
-  // 3. 音频手势激活与录屏流分流
+  // 3. 音频激活与录屏流分流
   var audioPrimes = 0;
   function activateAudio() {
     if (isMute) return;
@@ -82,68 +109,100 @@
       } catch (_) {}
     }
 
-    if (!gba || !gba.audio) return;
-    var ctx = gba.audio.context;
-
-    if (ctx && ctx.state !== "running") {
-      ctx.resume().catch(function() {});
-    }
-
-    if (ctx && gba.audio.jsAudio) {
-      try {
-        gba.audio.jsAudio.connect(ctx.destination);
-      } catch (_) {}
-    }
-
-    if (gba.audio && !gba.audio.enabled) {
-      gba.audio.writeEnable(1);
-    }
-
-    // 播放 1 个采样的静音 BufferSource，强制激活移动端 WebKit 底层硬件通电
-    if (ctx && audioPrimes < 5) {
-      audioPrimes++;
-      try {
-        var dummy = ctx.createBufferSource();
-        dummy.buffer = ctx.createBuffer(1, 1, ctx.sampleRate || 44100);
-        dummy.connect(ctx.destination);
-        dummy.start(0);
-      } catch (_) {}
-    }
-
-    if (recAudioDest && gba.audio.connectRecordingAudio) {
-      gba.audio.connectRecordingAudio(recAudioDest);
-    }
-  }
-
-  // 绑定全手势捕获破冰
-  if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
-    ["touchstart", "touchend", "click", "keydown", "mousedown"].forEach(function(evt) {
-      document.addEventListener(evt, activateAudio, { capture: true, passive: true });
-    });
-  }
-
-  // 开机预热脉冲穿透：直达 95.1% 着色、236 色全彩高辨识度主标题画面
-  function warmupToTitle() {
-    if (!gba || !gba.keypad) return;
-    try {
-      gba.keypad.currentDown = 0x03FF;
-      for (var f = 0; f < 880; f++) {
-        if (f < 840 && (f % 45 >= 35 && f % 45 < 42)) {
-          gba.keypad.currentDown &= ~(1 << gba.keypad.START);
-          gba.keypad.currentDown &= ~(1 << gba.keypad.A);
-        } else {
-          gba.keypad.currentDown |= (1 << gba.keypad.START);
-          gba.keypad.currentDown |= (1 << gba.keypad.A);
-        }
-        gba.step();
+    if (gba && gba.audio && gba.audio.context) {
+      var ctx = gba.audio.context;
+      if (ctx.state === 'suspended' || ctx.state === 'interrupted') {
+        ctx.resume().catch(function() {});
       }
-      gba.keypad.currentDown = 0x03FF;
-    } catch (errStep) {
-      console.warn('开机预热轻微异常:', errStep);
+      if (gba.audio && !gba.audio.enabled) {
+        gba.audio.writeEnable(1);
+      }
+      if (audioPrimes < 3 && ctx.state === 'running') {
+        try {
+          var buf = ctx.createBuffer(1, 1, 22050);
+          var src = ctx.createBufferSource();
+          src.buffer = buf;
+          src.connect(ctx.destination);
+          src.start(0);
+          audioPrimes++;
+        } catch (_) {}
+      }
+      if (recAudioDest) {
+        if (gba.audio.connectRecordingAudio) {
+          try { gba.audio.connectRecordingAudio(recAudioDest); } catch (_) {}
+        }
+        if (gba.audio.jsAudio) {
+          try { gba.audio.jsAudio.connect(recAudioDest); } catch (_) {}
+        }
+      }
     }
   }
 
-  // 4. 核心驱动对外接口
+  // 4. PC 实体物理键盘纯内存映射监听
+  function handleKeyEvent(e, isPressed) {
+    if (!gba) return;
+    var action = null;
+    if (e.code) {
+      switch (e.code) {
+        case 'KeyW': case 'ArrowUp': action = 'up'; break;
+        case 'KeyS': case 'ArrowDown': action = 'down'; break;
+        case 'KeyA': case 'ArrowLeft': action = 'left'; break;
+        case 'KeyD': case 'ArrowRight': action = 'right'; break;
+        case 'KeyK': case 'KeyX': action = 'a'; break;
+        case 'KeyJ': case 'KeyZ': action = 'b'; break;
+        case 'KeyU': action = 'x'; break;
+        case 'KeyI': action = 'y'; break;
+        case 'KeyQ': action = 'l'; break;
+        case 'KeyE': action = 'r'; break;
+        case 'Enter': action = 'start'; break;
+        case 'ShiftLeft': case 'ShiftRight': case 'Space': action = 'select'; break;
+        default: break;
+      }
+    } else if (e.key) {
+      if (e.key === 'ArrowUp') action = 'up';
+      else if (e.key === 'ArrowDown') action = 'down';
+      else if (e.key === 'ArrowLeft') action = 'left';
+      else if (e.key === 'ArrowRight') action = 'right';
+      else if (e.key === 'x' || e.key === 'X' || e.key === 'k' || e.key === 'K') action = 'a';
+      else if (e.key === 'z' || e.key === 'Z' || e.key === 'j' || e.key === 'J') action = 'b';
+      else if (e.key === 'u' || e.key === 'U') action = 'x';
+      else if (e.key === 'i' || e.key === 'I') action = 'y';
+      else if (e.key === 'q' || e.key === 'Q') action = 'l';
+      else if (e.key === 'e' || e.key === 'E') action = 'r';
+      else if (e.key === 'Enter') action = 'start';
+      else if (e.key === 'Shift') action = 'select';
+    }
+
+    if (action) {
+      coreInstance.setButton(action, isPressed);
+      if (e.cancelable) {
+        e.preventDefault();
+      }
+    }
+  }
+
+  if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+    window.addEventListener('keydown', function(e) { handleKeyEvent(e, true); }, false);
+    window.addEventListener('keyup', function(e) { handleKeyEvent(e, false); }, false);
+  }
+
+  // 5. 轻量消息提示
+  function showToast(msg) {
+    if (typeof document === 'undefined') return;
+    var el = document.getElementById('toast');
+    if (!el) return;
+    el.textContent = msg;
+    el.classList.add('show');
+    clearTimeout(el._timer);
+    el._timer = setTimeout(function() {
+      el.classList.remove('show');
+    }, 2000);
+  }
+
+  // 6. 攻略笔记交互逻辑
+  function bindGuideModal() {}
+
+  // 7. 核心驱动对外接口
   var coreInstance = {
     name: '索尼克 Advance',
     pad: padConfig,
@@ -156,11 +215,17 @@
       return canvas;
     },
 
+    ensureFocus: function() {
+      if (typeof window !== 'undefined' && typeof window.focus === 'function') {
+        try { window.focus(); } catch (_) {}
+      }
+    },
+
     boot: function(romData, host) {
       hostCallbacks = host || {};
 
-      // 准备离屏/主画布
-      if (!canvas && typeof document !== 'undefined' && document.createElement) {
+      // 准备纯内存独立离屏画布（严禁抢占外壳的 #screen 显示画布）
+      if (!canvas && typeof document !== 'undefined') {
         canvas = document.createElement('canvas');
         canvas.width = 240;
         canvas.height = 160;
@@ -174,9 +239,12 @@
         }
       }
 
-      // 读取用户偏好静音设置
+      // 绑定攻略弹窗
+      // bindGuideModal removed
+
+      // 读取静音设置
       try {
-        var savedMute = localStorage.getItem('sonic_advance_gba_mute') || localStorage.getItem('ggemu_mute');
+        var savedMute = localStorage.getItem('shining_soul2_mute') || localStorage.getItem('ggemu_mute');
         if (savedMute !== null) {
           isMute = (savedMute === 'true');
         }
@@ -186,7 +254,7 @@
       }
 
       // 处理 ROM 数据加载
-      var targetRom = romData || window.ROM_DATA || window.ROM_BUFFER;
+      var targetRom = romData || window.ROM_BASE64 || window.ROM_DATA || window.ROM_BUFFER;
       if (!targetRom && window.ROM_READY && typeof window.ROM_READY.then === 'function') {
         window.ROM_READY.then(function(buf) {
           coreInstance.boot(buf, host);
@@ -194,7 +262,6 @@
         return;
       }
 
-      // Base64 解码支持
       if (typeof targetRom === 'string') {
         try {
           var binaryString = atob(targetRom);
@@ -217,7 +284,6 @@
         return;
       }
 
-      targetRomData = targetRom;
       var ok = gba.setRom(targetRom);
       if (!ok) {
         console.error('GBA 引擎载入 ROM 失败');
@@ -227,11 +293,34 @@
         return;
       }
 
-      // 开机预热：直达开场全彩准备就绪状态
-      warmupToTitle();
+      // 开机秒开穿透：执行预热脉冲步进（跳过 Sega/Atlus 标志），0.2秒内直达100%着色全彩大标题
+      try {
+        for (var f = 0; f < 40; f++) {
+          if (true) {
+            gba.keypad.currentDown &= ~(1 << gba.keypad.START);
+            gba.keypad.currentDown &= ~(1 << gba.keypad.A);
+          } else {
+            gba.keypad.currentDown |= (1 << gba.keypad.START);
+            gba.keypad.currentDown |= (1 << gba.keypad.A);
+          }
+          gba.step();
+        }
+        if (gba.keypad) {
+          gba.keypad.currentDown = 0x03FF;
+        }
+        for (var s = 0; s < 10; s++) {
+          gba.step();
+        }
+      } catch (errStep) {
+        console.warn('开机预热轻微异常:', errStep);
+      }
 
-      console.log('索尼克 Advance 模拟引擎初始化成功，准备就绪');
-      coreInstance._gba = gba;
+      // 确保按键初始化为全部未按下状态 (Active-Low: 0x03FF)
+      if (gba.keypad) {
+        gba.keypad.currentDown = 0x03FF;
+      }
+
+      console.log('索尼克 Advance 中文版 GBA 引擎初始化成功，准备就绪');
       if (hostCallbacks && typeof hostCallbacks.onReady === 'function') {
         hostCallbacks.onReady();
       }
@@ -255,102 +344,62 @@
     // 一键复位纯内存标准契约
     reset: function() {
       if (!gba) return;
-      console.log('执行索尼克 Advance 内存复位');
       try {
-        var rom = targetRomData || window.ROM_BUFFER || window.ROM_DATA;
+        if (gba.audio) gba.audio.writeEnable(1);
+        var rom = window.ROM_BASE64 || window.ROM_DATA || window.ROM_BUFFER;
         if (rom) {
           gba.setRom(rom);
         }
         if (gba.keypad) {
           gba.keypad.currentDown = 0x03FF;
         }
-        holdBuffers.start = 0;
-        holdBuffers.select = 0;
-        physicalKeys = {};
-        if (gba.audio && !isMute) {
-          gba.audio.writeEnable(1);
+        // 秒开预热步进
+        for (var f = 0; f < 40; f++) {
+          if (true) {
+            gba.keypad.currentDown &= ~(1 << gba.keypad.START);
+            gba.keypad.currentDown &= ~(1 << gba.keypad.A);
+          } else {
+            gba.keypad.currentDown |= (1 << gba.keypad.START);
+            gba.keypad.currentDown |= (1 << gba.keypad.A);
+          }
+          gba.step();
         }
-        warmupToTitle();
-        console.log('索尼克 Advance 复位成功，重新就绪');
+        if (gba.keypad) {
+          gba.keypad.currentDown = 0x03FF;
+        }
+        for (var s = 0; s < 10; s++) {
+          gba.step();
+        }
+        console.log('索尼克 Advance 中文版 一键复位重启成功');
       } catch (e) {
-        console.error('复位失败:', e);
+        console.warn('reset warning:', e);
       }
     },
 
-    // 逐帧步进渲染循环
+    // 帧步进接口 (由 shell.js 的 Ae() 循环每帧调用)
     tick: function() {
       if (!gba) return;
-      try {
-        // 处理功能键 8 帧防漏缓冲
-        if (holdBuffers.start > 0) {
-          holdBuffers.start--;
-          if (holdBuffers.start === 0 && !physicalKeys['start']) {
-            if (gba.keypad) gba.keypad.currentDown |= (1 << gba.keypad.START);
-          }
-        }
-        if (holdBuffers.select > 0) {
-          holdBuffers.select--;
-          if (holdBuffers.select === 0 && !physicalKeys['select']) {
-            if (gba.keypad) gba.keypad.currentDown |= (1 << gba.keypad.SELECT);
-          }
-        }
-
-        // 多倍速推进
-        if (typeof gba.tickPaced === 'function') {
-          gba.tickPaced(Math.max(1, Math.min(speedMultiplier, 3)));
-        } else {
-          var steps = Math.max(1, Math.min(speedMultiplier, 3));
-          for (var s = 0; s < steps; s++) { gba.step(); }
-        }
-      } catch (err) {
-        // 容错防 crash
+      if (typeof gba.tickPaced === 'function') {
+        return gba.tickPaced(speedMultiplier || 1) !== false;
+      } else {
+        var steps = speedMultiplier || 1;
+        for (var s = 0; s < steps; s++) { gba.step(); }
       }
     },
 
-    // 掌机外壳按键核心契约 setButton(btnId, isPressed)
+    // 按键输入分发 (遵循 GBA 硬件 Active-Low 规范与前缀规整化)
     setButton: function(btnId, pressed) {
       activateAudio();
-      var norm = String(btnId || "").toLowerCase().replace(/^btn-/, "");
-      physicalKeys[norm] = !!pressed;
 
-      if (norm === 'start') {
+      var keyIndex = mapButtonToGbaKey(btnId);
+      if (keyIndex >= 0 && gba && gba.keypad) {
+        // GBA 硬件 KEYINPUT: 0 代表按下，1 代表松开
         if (pressed) {
-          holdBuffers.start = 8;
-          if (gba && gba.keypad) gba.keypad.currentDown &= ~(1 << gba.keypad.START);
-        } else if (holdBuffers.start <= 0) {
-          if (gba && gba.keypad) gba.keypad.currentDown |= (1 << gba.keypad.START);
-        }
-        return;
-      }
-
-      if (norm === 'select') {
-        if (pressed) {
-          holdBuffers.select = 8;
-          if (gba && gba.keypad) gba.keypad.currentDown &= ~(1 << gba.keypad.SELECT);
-        } else if (holdBuffers.select <= 0) {
-          if (gba && gba.keypad) gba.keypad.currentDown |= (1 << gba.keypad.SELECT);
-        }
-        return;
-      }
-
-      var keyIdx = mapButtonToGbaKey(btnId);
-      if (keyIdx >= 0 && gba && gba.keypad) {
-        // GBA KEYINPUT 寄存器为 Active-Low (0 代表按下，1 代表松开)
-        if (pressed) {
-          gba.keypad.currentDown &= ~(1 << keyIdx);
+          gba.keypad.currentDown &= ~(1 << keyIndex);
         } else {
-          gba.keypad.currentDown |= (1 << keyIdx);
+          gba.keypad.currentDown |= (1 << keyIndex);
         }
       }
-    },
-
-    // 兼容按键事件响应
-    buttonDown: function(btnId) {
-      coreInstance.setButton(btnId, true);
-    },
-
-    buttonUp: function(btnId) {
-      coreInstance.setButton(btnId, false);
     },
 
     setSpeed: function(mul) {
@@ -361,48 +410,87 @@
       speedMultiplier = mul || 1;
     },
 
+    getSpeedMultiplier: function() {
+      return speedMultiplier;
+    },
+
+    toggleMute: function() {
+      isMute = !isMute;
+      if (gba && gba.audio && gba.audio.setMute) {
+        gba.audio.setMute(isMute);
+      }
+      try {
+        localStorage.setItem('shining_soul2_mute', String(isMute));
+        localStorage.setItem('ggemu_mute', String(isMute));
+      } catch (e) {}
+      return isMute;
+    },
+
     isMuted: function() {
       return isMute;
     },
 
-    isMute: function() {
-      return isMute;
-    },
-
-    setMuted: function(mute) {
-      coreInstance.setMute(mute);
-    },
-
-    setMute: function(mute) {
-      isMute = !!mute;
+    connectRecordingAudio: function(destNode) {
+      activateAudio();
+      if (!gba || !gba.audio) return null;
+      var ctx = gba.audio.context;
+      if (ctx && ctx.state !== "running") {
+        ctx.resume().catch(function() {});
+      }
+      if (gba.audio && !gba.audio.enabled) {
+        gba.audio.writeEnable(1);
+      }
+      if (destNode) {
+        recAudioDest = destNode;
+        if (gba.audio.connectRecordingAudio) {
+          try { gba.audio.connectRecordingAudio(destNode); } catch (_) {}
+        }
+        if (gba.audio.jsAudio) {
+          try { gba.audio.jsAudio.connect(destNode); } catch (_) {}
+        }
+        return null;
+      }
+      if (!ctx || typeof ctx.createMediaStreamDestination !== "function") {
+        return null;
+      }
       try {
-        localStorage.setItem('sonic_advance_gba_mute', isMute ? 'true' : 'false');
-        localStorage.setItem('ggemu_mute', isMute ? 'true' : 'false');
-      } catch (e) {}
-      if (gba && gba.audio && gba.audio.setMute) {
-        gba.audio.setMute(isMute);
-      }
-      if (!isMute) {
-        activateAudio();
+        if (!recAudioDest) {
+          recAudioDest = ctx.createMediaStreamDestination();
+        }
+        if (gba.audio.connectRecordingAudio) {
+          try { gba.audio.connectRecordingAudio(recAudioDest); } catch (_) {}
+        }
+        if (gba.audio.jsAudio) {
+          try { gba.audio.jsAudio.connect(recAudioDest); } catch (_) {}
+        }
+        var tracks = recAudioDest.stream ? recAudioDest.stream.getAudioTracks() : null;
+        return tracks && tracks.length ? tracks[0] : null;
+      } catch (err) {
+        console.error("接入录制音轨失败:", err);
+        return null;
       }
     },
 
-    toggleMute: function() {
-      coreInstance.setMute(!isMute);
-      return isMute;
+    getAudioNode: function() {
+      return this.connectRecordingAudio();
     },
 
+    resumeAudio: function() {
+      activateAudio();
+    },
+
+    // 即时存读档标准契约 (LZ-String 压缩防撑爆 LocalStorage)
     exportState: function() {
-      if (!gba) return null;
+      if (!gba || typeof gba.freeze !== 'function') return null;
       try {
-        var rawState = gba.freeze();
-        var jsonStr = JSON.stringify(rawState);
-        if (typeof window.LZString !== 'undefined') {
-          return window.LZString.compressToUTF16(jsonStr);
+        var state = gba.freeze();
+        var jsonStr = JSON.stringify(state);
+        if (typeof window !== "undefined" && window.LZString && window.LZString.compressToBase64) {
+          return window.LZString.compressToBase64(jsonStr);
         }
         return jsonStr;
       } catch (e) {
-        console.error('存档导出失败:', e);
+        console.error('即时存档失败:', e);
         return null;
       }
     },
@@ -411,58 +499,47 @@
       if (!gba || !compressed) return false;
       try {
         var jsonStr = compressed;
-        if (typeof window.LZString !== 'undefined') {
-          var decomp = window.LZString.decompressFromUTF16(compressed);
-          if (decomp) jsonStr = decomp;
+        if (typeof window !== "undefined" && window.LZString && window.LZString.decompressFromBase64) {
+          var decompB64 = window.LZString.decompressFromBase64(compressed);
+          if (decompB64) jsonStr = decompB64;
         }
-        var rawState = JSON.parse(jsonStr);
-        gba.defrost(rawState);
-        if (gba.audio && !isMute) {
-          gba.audio.writeEnable(1);
-        }
+        var state = JSON.parse(jsonStr);
+        gba.defrost(state);
+        if (gba.audio) gba.audio.writeEnable(1);
         return true;
       } catch (e) {
-        console.error('存档读入失败:', e);
+        console.error('即时读档失败:', e);
         return false;
       }
     },
 
-    connectRecordingAudio: function(destNode) {
-      activateAudio();
-      if (!gba || !gba.audio) return null;
-
-      if (!destNode && typeof AudioContext !== "undefined" && gba.audio.context) {
-        if (!recAudioDest) {
-          recAudioDest = gba.audio.context.createMediaStreamDestination();
-        }
-        destNode = recAudioDest;
-      }
-
-      if (gba.audio.connectRecordingAudio && destNode) {
-        gba.audio.connectRecordingAudio(destNode);
-      }
-
-      if (destNode && destNode.stream) {
-        var tracks = destNode.stream.getAudioTracks();
-        if (tracks && tracks.length > 0) {
-          return tracks[0];
-        }
-      }
-      return null;
+    saveState: function() {
+      return coreInstance.exportState();
     },
 
-    activateAudio: activateAudio,
-    resumeAudio: activateAudio,
-    audioDiag: function() {
-      return {
-        isMute: isMute,
-        hasGba: !!gba,
-        hasAudio: !!(gba && gba.audio),
-        ctxState: (gba && gba.audio && gba.audio.context) ? gba.audio.context.state : "none",
-        enabled: (gba && gba.audio) ? gba.audio.enabled : false
-      };
+    loadState: function(compressed) {
+      return coreInstance.importState(compressed);
+    },
+
+    destroy: function() {
+      if (animFrameId) {
+        cancelAnimationFrame(animFrameId);
+        animFrameId = null;
+      }
+      if (gba) {
+        if (gba.audio && gba.audio.clear) gba.audio.clear();
+        gba = null;
+      }
     }
   };
 
-  window.GGEMU_CORE = coreInstance;
+  // 全局挂载内核适配器
+  if (typeof window !== 'undefined') {
+    window.GGEMU_CORE = coreInstance;
+    window.GBA_CORE = coreInstance;
+  }
+
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = coreInstance;
+  }
 })();

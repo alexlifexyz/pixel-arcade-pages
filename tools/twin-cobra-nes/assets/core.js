@@ -1,7 +1,7 @@
 // 究极虎 (Twin Cobra / Kyuukyoku Tiger NES) 核心适配器 (GGEMU_CORE for JSNES)
 // 遵循 AGENTS.md 规范：
 // 1. 标准两键大药丸掌机 (B 主炮连射、A 全屏大火球炸弹，纯大写字母 B/A)
-// 2. 双层底栏纯净标准契约 (reset + setMute/isMuted，无特权按钮)
+// 2. 双层底栏纯净标准契约 (reset + setMute/isMuted，无额外开关按钮)
 // 3. 59s 立体声录屏分流与四重硬件静音锁
 // 4. 严禁内核私自监听底栏 DOM，严禁在 B/A 动作键注入 START 脉冲避免暂停
 (function() {

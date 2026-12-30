@@ -56,11 +56,11 @@
       case 'down': return gba.keypad.DOWN;
       case 'left': return gba.keypad.LEFT;
       case 'right': return gba.keypad.RIGHT;
-      // 四键超任模式：正下方 B 键对齐 GBA A 键 (黄金人机工效落点，选单确认与对话)
-      case 'b': return gba.keypad.A;
-      case 'a': return gba.keypad.B;
-      case 'x': return gba.keypad.SELECT;
-      case 'y': return gba.keypad.START;
+      // 按键直映射：界面 A/B 严格对应 GBA 硬件 A/B，X/Y 对应 L/R
+      case 'a': return gba.keypad.A;
+      case 'b': return gba.keypad.B;
+      case 'x': return gba.keypad.L;
+      case 'y': return gba.keypad.R;
       // GBA 双大键模式
       case 'gba-a': return gba.keypad.A;
       case 'gba-b': return gba.keypad.B;
@@ -266,7 +266,7 @@
         }
 
         if (typeof gba.tickPaced === 'function') {
-          gba.tickPaced(Math.max(1, Math.min(speedMultiplier, 3)));
+          return gba.tickPaced(Math.max(1, Math.min(speedMultiplier, 3))) !== false;
         } else {
           var steps = Math.max(1, Math.min(speedMultiplier, 3));
           for (var s = 0; s < steps; s++) { gba.step(); }
@@ -279,23 +279,16 @@
       activateAudio();
       var norm = String(btnId || "").toLowerCase().replace(/^btn-/, "");
 
-      // START 键注入 A 键确认双保险
+      // START 键仅触发硬件 START（保留 8 帧防漏缓冲，不私绑 A 键避免误触菜单）
       if (norm === 'start') {
         if (pressed) {
           userPressed['start'] = true;
           holdBuffers['start'] = 8;
-          userPressed['a'] = true;
-          holdBuffers['a'] = 8;
           gba.keypad.currentDown &= ~(1 << gba.keypad.START);
-          gba.keypad.currentDown &= ~(1 << gba.keypad.A);
         } else {
           userPressed['start'] = false;
-          userPressed['a'] = false;
-          if (holdBuffers['start'] <= 0) {
+          if (!holdBuffers['start'] || holdBuffers['start'] <= 0) {
             gba.keypad.currentDown |= (1 << gba.keypad.START);
-          }
-          if (holdBuffers['a'] <= 0) {
-            gba.keypad.currentDown |= (1 << gba.keypad.A);
           }
         }
         return;

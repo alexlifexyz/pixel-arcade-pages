@@ -733,16 +733,42 @@
         return null;
       }
       try {
-        if (!core._recDest) {
-          core._recDest = audioCtx.createMediaStreamDestination();
-          audioScriptNode.connect(core._recDest);
+        if (!core._recTap && audioCtx.createGain) {
+          core._recTap = audioCtx.createGain();
+          core._recTap.gain.value = 1;
+          audioScriptNode.connect(core._recTap);
         }
-        var tracks = core._recDest.stream.getAudioTracks();
-        return tracks && tracks.length ? tracks[0] : null;
+        var curTracks = (core._recDest && core._recDest.stream) ? core._recDest.stream.getAudioTracks() : null;
+        var hasLive = curTracks && curTracks.length && curTracks[0].readyState === "live";
+        if (!hasLive) {
+          core.stopRecordingAudio();
+          core._recDest = audioCtx.createMediaStreamDestination();
+          var srcNode = core._recTap || audioScriptNode;
+          srcNode.connect(core._recDest);
+          curTracks = core._recDest.stream.getAudioTracks();
+        }
+        return curTracks && curTracks.length && curTracks[0].readyState === "live" ? curTracks[0] : null;
       } catch (err) {
         console.error("接入录制音轨失败:", err);
         return null;
       }
+    },
+
+    stopRecordingAudio: function() {
+      try {
+        if (core._recTap && typeof core._recTap.disconnect === "function") {
+          core._recTap.disconnect();
+        }
+      } catch (_) {}
+      try {
+        if (core._recDest && core._recDest.stream) {
+          var tracks = core._recDest.stream.getTracks();
+          for (var i = 0; i < tracks.length; i++) {
+            try { tracks[i].stop(); } catch (_) {}
+          }
+        }
+      } catch (_) {}
+      core._recDest = null;
     },
 
     getAudioNode: function() {

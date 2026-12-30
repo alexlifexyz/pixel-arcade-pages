@@ -12,7 +12,7 @@ html,body{width:100%;height:100%;overflow:hidden;background:#000;-webkit-touch-c
 .toast.show{opacity:1}
 #core-host{position:fixed;top:0;left:-10000px;width:320px;height:240px;overflow:hidden;pointer-events:none}
 
-/* 秘籍指南弹窗样式 (复古毛玻璃深色卡片) */
+/* 攻略指南弹窗样式 (复古毛玻璃深色卡片) */
 .modal-overlay{position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,0.72);z-index:90;display:flex;align-items:center;justify-content:center;padding:16px;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
 .modal-card{width:100%;max-width:390px;max-height:85vh;background:#1a1a20;border:1px solid rgba(255,255,255,0.14);border-radius:18px;display:flex;flex-direction:column;box-shadow:0 16px 40px rgba(0,0,0,0.7);overflow:hidden}
 .modal-header{display:flex;align-items:center;justify-content:space-between;padding:16px 18px;border-bottom:1px solid rgba(255,255,255,0.08);background:rgba(255,255,255,0.03)}

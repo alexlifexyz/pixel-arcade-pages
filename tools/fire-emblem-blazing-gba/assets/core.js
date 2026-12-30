@@ -1,6 +1,6 @@
 // 《火焰纹章 烈火之剑》(FIREEMBLEME / AE7E) GBA 掌机驱动
 // 钻石四键：下黄确认=A，右红取消=B，上绿下一位=L，左蓝上一位=R。
-// 肩键 L/R 对应 L/R。选择/开始 8 帧缓冲。动作键不触发 START。无特权。
+// 肩键 L/R 对应 L/R。选择/开始 8 帧缓冲。动作键不触发 START。无额外开关。
 (function() {
   'use strict';
 
@@ -221,7 +221,7 @@
         if (holdLeft.select === 0) pressKey(gba.keypad.SELECT, false);
       }
       if (typeof gba.tickPaced === 'function') {
-        gba.tickPaced(speedMultiplier || 1);
+        return gba.tickPaced(speedMultiplier || 1) !== false;
       } else {
         var steps = speedMultiplier || 1;
         for (var s = 0; s < steps; s++) { gba.step(); }

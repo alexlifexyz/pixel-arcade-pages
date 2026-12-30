@@ -68,7 +68,23 @@
     return (audioWritePtr - audioReadPtr + AUDIO_BUF_SIZE) & (AUDIO_BUF_SIZE - 1);
   }
 
-  function pushAudioSamples(buffer) {
+  
+  function __ggBindInitSound(inst) {
+    if (!inst) return;
+    inst.initSound = function() {
+      this.audioResamplerFirstPassFactor = Math.max(Math.min(Math.floor(this.clocksPerSecond / 44100), Math.floor(0xFFFF / 0x1E0)), 1);
+      this.downSampleInputDivider = 1 / (this.audioResamplerFirstPassFactor * 0xF0);
+      this.audioHandle = {
+        writeAudioNoCallback: function(buffer) { if (typeof pushAudioSamples === 'function') pushAudioSamples(buffer); },
+        remainingBuffer: function() { return (typeof audioAvailable === 'function') ? audioAvailable() : 0; },
+        changeVolume: function() {},
+        register: function() {},
+        unregister: function() {}
+      };
+      this.initAudioBuffer();
+    };
+  }
+function pushAudioSamples(buffer) {
     if (!buffer) return;
     const len = buffer.length;
     for (let i = 0; i < len; i += 2) {
@@ -273,6 +289,7 @@
 
     try {
       gb = new GameBoyCoreClass(offscreenCanvas, romStr);
+      __ggBindInitSound(gb);
       gb.start();
 
       // 关键：强制声音总开关开启，绝不被任何旧库 failureCallback 静音
@@ -356,6 +373,7 @@
     if (!GameBoyCoreClass) return;
     try {
       gb = new GameBoyCoreClass(offscreenCanvas, cachedRomStr);
+      __ggBindInitSound(gb);
       gb.start();
       if (typeof window !== "undefined" && window.gbSettings) window.gbSettings[0] = true;
       gb.audioHandle = {

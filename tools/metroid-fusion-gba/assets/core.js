@@ -1,6 +1,6 @@
 // 《密特罗德 融合》(Metroid Fusion) GBA 掌机驱动
 // 钻石四键：下黄射击=A（菜单确认也是 A），右红跳跃=B，上绿导弹=L，左蓝瞄准=R。
-// 肩键 L/R 对应 L/R。选择/开始 8 帧缓冲。动作键与方向键不触发 START。无特权。
+// 肩键 L/R 对应 L/R。选择/开始 8 帧缓冲。动作键与方向键不触发 START。无额外辅助。
 (function() {
   'use strict';
 
@@ -221,7 +221,7 @@
         if (holdLeft.select === 0) pressKey(gba.keypad.SELECT, false);
       }
       if (typeof gba.tickPaced === 'function') {
-        gba.tickPaced(speedMultiplier || 1);
+        return gba.tickPaced(speedMultiplier || 1) !== false;
       } else {
         var steps = speedMultiplier || 1;
         for (var s = 0; s < steps; s++) { gba.step(); }

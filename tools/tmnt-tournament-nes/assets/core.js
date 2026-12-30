@@ -7,7 +7,7 @@
  *    - 正下方 B 键 (黄色): 跳跃 (Jump，映射 NES A 键，手柄最省力主按键)
  *    - 正右方 A 键 (红色): 攻击出拳 (Attack/Punch，映射 NES B 键)
  *    - 正上方 X 键 (绿色): 重击踢腿 (Hard Attack/Kick)
- *    - 正左方 Y 键 (蓝色): 能量必杀绝招宏 (Super Special)
+ *    - 正左方 Y 键 (蓝色): 能量绝招绝招宏 (Super Special)
  *    - 细长中文胶囊键: 「选择」与「开始」，8帧触控防漏按压缓冲
  * 3. 双层底栏标准契约:
  *    - 第 1 层: 存档、3× 加速、设置、59s 录制
@@ -17,7 +17,7 @@
  * 6. 开机 25 帧轻量秒开预热穿透，首屏直出高保真画面
  * 7. Web Audio 全手势破冰与 59s / 32MB 录屏音频闭环 (connectRecordingAudio 返回有效音轨)
  * 8. 即时存档/读档标准双接口 (exportState / importState / saveState / loadState)
- * 9. 原版 100% 纯净逻辑，零虚假特权
+ * 9. 原版 100% 纯净逻辑，零额外隐藏项
  */
 
 (function() {
@@ -44,7 +44,7 @@
     b: false,      // 正下黄键: 跳跃
     a: false,      // 正右红键: 出拳
     x: false,      // 正上绿键: 重踢
-    y: false,      // 正左蓝键: 必杀宏
+    y: false,      // 正左蓝键: 绝招宏
     select: false,
     start: false
   };
@@ -62,7 +62,7 @@
   let startHoldFrames = 0;
   let selectHoldFrames = 0;
 
-  // 必杀绝招宏执行状态机
+  // 绝招绝招宏执行状态机
   let specialMacroStep = 0;
   let specialMacroTimer = 0;
 
@@ -257,7 +257,7 @@
     const effectiveStartP2 = rawButtonsP2.start || (startHoldFramesP2 > 0);
     const effectiveSelectP2 = rawButtonsP2.select || (selectHoldFramesP2 > 0);
 
-    // 2. 必杀绝招宏逻辑处理
+    // 2. 绝招绝招宏逻辑处理
     let macroDown = false;
     let macroRight = false;
     let macroActionA = false;
@@ -380,7 +380,7 @@
         { id: "b", key: "B", label: "跳跃" }, // 正下方 B 键 (黄色): 跳跃 (映射 NES A 键)
         { id: "a", key: "A", label: "出拳" }, // 正右方 A 键 (红色): 出拳 (映射 NES B 键)
         { id: "x", key: "X", label: "重踢" }, // 正上方 X 键 (绿色): 重击踢腿 (Hard Attack/Kick)
-        { id: "y", key: "Y", label: "必杀" }  // 正左方 Y 键 (蓝色): 能量必杀绝招宏 (Super Special)
+        { id: "y", key: "Y", label: "绝招" }  // 正左方 Y 键 (蓝色): 能量绝招绝招宏 (Super Special)
       ],
       capsules: [
         { id: "select", label: "选择" },

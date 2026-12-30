@@ -5,7 +5,7 @@
 
   var GB_W = 160;
   var GB_H = 144;
-  var FPS = 60;
+  var FPS = 59.7275;
   var FRAME_MS = 1000 / FPS;
 
   var offscreenCanvas = null;
@@ -61,6 +61,13 @@
   var sampleBufR = new Float32Array(AUDIO_BUF_SIZE);
   var audioWritePtr = 0;
   var audioReadPtr = 0;
+  var audioPriming = true;
+  var audioRateAdjust = 1.0;
+  var audioLpL = 0;
+  var audioLpR = 0;
+  var audioLpAlpha = 1;
+  var audioLastOutL = 0;
+  var audioLastOutR = 0;
 
   var audioCtx = null;
   var audioScriptNode = null;
@@ -68,13 +75,33 @@
   var recDestNode = null;
   var audioPrimes = 0;
 
+  function __ggBindInitSound(inst) {
+    if (!inst) return;
+    inst.initSound = function() {
+      this.audioResamplerFirstPassFactor = Math.max(Math.min(Math.floor(this.clocksPerSecond / 44100), Math.floor(0xFFFF / 0x1E0)), 1);
+      this.downSampleInputDivider = 1 / (this.audioResamplerFirstPassFactor * 0xF0);
+      this.audioHandle = {
+        writeAudioNoCallback: function(buffer) { if (typeof pushAudioSamples === 'function') pushAudioSamples(buffer); },
+        // 固定返回 16384 (> gb.bufferContainAmount=8192)，杜绝 audioUnderrunAdjustment 触发 3 倍 CPU 过载
+        remainingBuffer: function() { return 16384; },
+        changeVolume: function() {},
+        register: function() {},
+        unregister: function() {}
+      };
+      this.initAudioBuffer();
+    };
+  }
+
   function pushAudioSamples(interleaved) {
-    if (isMute) return;
+    if (isMute || !interleaved) return;
     var len = interleaved.length;
+    var mask = AUDIO_BUF_SIZE - 1;
+    var rInt = audioReadPtr | 0;
     for (var i = 0; i < len; i += 2) {
-      var nextW = (audioWritePtr + 1) & (AUDIO_BUF_SIZE - 1);
-      if (nextW === audioReadPtr) {
-        audioReadPtr = (audioReadPtr + 1) & (AUDIO_BUF_SIZE - 1);
+      var nextW = (audioWritePtr + 1) & mask;
+      if (nextW === rInt) {
+        rInt = (rInt + 1) & mask;
+        audioReadPtr = rInt;
       }
       sampleBufL[audioWritePtr] = interleaved[i];
       sampleBufR[audioWritePtr] = interleaved[i + 1] !== undefined ? interleaved[i + 1] : interleaved[i];
@@ -83,40 +110,107 @@
   }
 
   function audioAvailable() {
-    return (audioWritePtr - audioReadPtr) & (AUDIO_BUF_SIZE - 1);
+    return (audioWritePtr - (audioReadPtr | 0)) & (AUDIO_BUF_SIZE - 1);
   }
 
   function onAudioProcess(e) {
     var outL = e.outputBuffer.getChannelData(0);
     var outR = e.outputBuffer.getChannelData(1);
     var count = outL.length;
+    var mask = AUDIO_BUF_SIZE - 1;
 
     if (isMute || !isBooted) {
       outL.fill(0);
       outR.fill(0);
+      audioLpL = 0;
+      audioLpR = 0;
+      audioLastOutL = 0;
+      audioLastOutR = 0;
+      audioPriming = true;
       return;
     }
 
+    var ctxRate = (audioCtx && audioCtx.sampleRate) ? audioCtx.sampleRate : 44100;
+    var nativeRate = (gb && gb.clocksPerSecond && gb.audioResamplerFirstPassFactor)
+      ? (gb.clocksPerSecond / gb.audioResamplerFirstPassFactor)
+      : 44150.57;
+    var baseRatio = nativeRate / ctxRate;
+    var need = count * baseRatio;
+    var targetAvail = Math.round(need * 2.2);
+    var maxAvail = Math.max(16384, Math.round(need * 6));
     var avail = audioAvailable();
-    if (avail < count) {
-      for (var i = 0; i < count; i++) {
-        if (audioReadPtr !== audioWritePtr) {
-          outL[i] = sampleBufL[audioReadPtr];
-          outR[i] = sampleBufR[audioReadPtr];
-          audioReadPtr = (audioReadPtr + 1) & (AUDIO_BUF_SIZE - 1);
-        } else {
-          outL[i] = 0;
-          outR[i] = 0;
+    var lastL = audioLastOutL;
+    var lastR = audioLastOutR;
+    var i;
+
+    if (audioPriming) {
+      if (avail < Math.round(need * 1.4)) {
+        for (i = 0; i < count; i++) {
+          lastL *= 0.96;
+          lastR *= 0.96;
+          outL[i] = lastL;
+          outR[i] = lastR;
         }
+        audioLpL = lastL;
+        audioLpR = lastR;
+        audioLastOutL = lastL;
+        audioLastOutR = lastR;
+        return;
       }
-      return;
+      audioPriming = false;
     }
 
-    for (var j = 0; j < count; j++) {
-      outL[j] = sampleBufL[audioReadPtr];
-      outR[j] = sampleBufR[audioReadPtr];
-      audioReadPtr = (audioReadPtr + 1) & (AUDIO_BUF_SIZE - 1);
+    if (avail > maxAvail) {
+      audioReadPtr = (audioWritePtr - targetAvail) & mask;
+      avail = targetAvail;
     }
+
+    // 自适应 PLL 速率微调：44.1kHz/48kHz 与轻度掉帧下保持零欠载不断音
+    var err = (avail - targetAvail) / Math.max(targetAvail, 1);
+    var targetAdjust = (avail < need * 1.15)
+      ? Math.max(0.70, (avail * 0.82) / Math.max(need, 1))
+      : Math.max(0.78, Math.min(1.08, 1.0 + err * 0.16));
+    audioRateAdjust = audioRateAdjust * 0.72 + targetAdjust * 0.28;
+    var step = baseRatio * audioRateAdjust;
+
+    var startIdx = audioReadPtr | 0;
+    var consumed = audioReadPtr - startIdx;
+    if (consumed < 0) consumed = 0;
+    var lpL = audioLpL;
+    var lpR = audioLpR;
+    var alpha = audioLpAlpha;
+
+    for (i = 0; i < count; i++) {
+      var relIdx = consumed | 0;
+      if (relIdx >= avail - 1) {
+        break;
+      }
+      var i0 = (startIdx + relIdx) & mask;
+      var i1 = (i0 + 1) & mask;
+      var frac = consumed - relIdx;
+      var rawL = sampleBufL[i0] + (sampleBufL[i1] - sampleBufL[i0]) * frac;
+      var rawR = sampleBufR[i0] + (sampleBufR[i1] - sampleBufR[i0]) * frac;
+      lpL += alpha * (rawL - lpL);
+      lpR += alpha * (rawR - lpR);
+      lastL = lpL;
+      lastR = lpR;
+      outL[i] = lastL;
+      outR[i] = lastR;
+      consumed += step;
+    }
+    for (; i < count; i++) {
+      lastL *= 0.96;
+      lastR *= 0.96;
+      outL[i] = lastL;
+      outR[i] = lastR;
+    }
+    var nextPtr = startIdx + consumed;
+    while (nextPtr >= AUDIO_BUF_SIZE) nextPtr -= AUDIO_BUF_SIZE;
+    audioReadPtr = nextPtr;
+    audioLpL = lastL;
+    audioLpR = lastR;
+    audioLastOutL = lastL;
+    audioLastOutR = lastR;
   }
 
   function initAudioContext() {
@@ -125,11 +219,12 @@
     if (!AC) return;
 
     try {
-      try {
-        audioCtx = new AC({ sampleRate: 44100 });
-      } catch (_) {
-        audioCtx = new AC();
-      }
+      // 直接使用系统默认采样率，避免 iOS 强指定 44100Hz 引发异常或二次劣化重采样
+      audioCtx = new AC();
+      var ctxRate = audioCtx.sampleRate || 48000;
+      var rc = 1 / (2 * Math.PI * 9500);
+      var dt = 1 / ctxRate;
+      audioLpAlpha = dt / (rc + dt);
 
       if (audioCtx.createScriptProcessor) {
         audioScriptNode = audioCtx.createScriptProcessor(2048, 0, 2);
@@ -272,8 +367,9 @@
       writeAudioNoCallback: function(buffer) {
         pushAudioSamples(buffer);
       },
+      // 固定返回 16384，防止读档重绑后触发 3 倍周期拉升
       remainingBuffer: function() {
-        return audioAvailable();
+        return 16384;
       },
       register: function() {},
       unregister: function() {}
@@ -305,10 +401,13 @@
     if (typeof window !== "undefined" && window.gbSettings) {
       window.gbSettings[1] = false;
       window.gbSettings[4] = true;
+      // 精确对齐 GBC 59.7275Hz：每帧 2 次 gb.run() = 70224 周期
+      window.gbSettings[6] = 1000 / (59.7275 * 2);
     }
 
     try {
       gb = new GameBoyCoreClass(offscreenCanvas, binaryRomStr);
+      __ggBindInitSound(gb);
       gb.start();
 
       if (typeof window !== "undefined" && window.gbSettings) {
@@ -318,6 +417,8 @@
       bindAudioHandle();
       gb.stopEmulator &= 1;
       warmupTitle();
+      audioReadPtr = audioWritePtr;
+      audioPriming = true;
 
       isBooted = true;
       console.log("[GB CORE] 宝可梦：黄 (皮卡丘特别版) GBC 模拟内核加载就绪");
@@ -340,9 +441,11 @@
         window.gbSettings[1] = false;
         window.gbSettings[4] = true;
         window.gbSettings[0] = !isMute;
+        window.gbSettings[6] = 1000 / (59.7275 * 2);
       }
 
       gb = new GameBoyCoreClass(offscreenCanvas, binaryRomStr);
+      __ggBindInitSound(gb);
       gb.start();
       bindAudioHandle();
       gb.stopEmulator &= 1;
@@ -352,6 +455,8 @@
       for (var k in rawButtons) rawButtons[k] = false;
 
       warmupTitle();
+      audioReadPtr = audioWritePtr;
+      audioPriming = true;
       activateAudio();
       console.log("[GB CORE] 纯内存复位成功");
     } catch (e) {
@@ -368,11 +473,14 @@
     var now = typeof performance !== "undefined" ? performance.now() : Date.now();
     if (!lastTime) lastTime = now;
 
-    var dt = Math.min(now - lastTime, 250) * speedMultiplier;
+    var dt = Math.min(now - lastTime, 120) * speedMultiplier;
     lastTime = now;
     accumulator += dt;
+    if (accumulator > FRAME_MS * 2 * speedMultiplier) {
+      accumulator = FRAME_MS * 2 * speedMultiplier;
+    }
 
-    var maxSteps = 4 * speedMultiplier;
+    var maxSteps = Math.max(1, Math.min(2 * speedMultiplier, 4));
     var steps = 0;
 
     while (accumulator >= FRAME_MS && steps < maxSteps) {
@@ -468,7 +576,13 @@
       sampleBufR.fill(0);
       audioWritePtr = 0;
       audioReadPtr = 0;
+      audioLpL = 0;
+      audioLpR = 0;
+      audioLastOutL = 0;
+      audioLastOutR = 0;
+      audioPriming = true;
     } else {
+      audioPriming = true;
       activateAudio();
     }
     try {
@@ -517,6 +631,9 @@
         window.gbSettings[0] = !isMute;
       }
       gb.soundMasterEnabled = !isMute;
+      audioReadPtr = audioWritePtr;
+      audioPriming = true;
+      audioRateAdjust = 1.0;
       bindAudioHandle();
       activateAudio();
       return true;

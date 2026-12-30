@@ -1,6 +1,6 @@
 // 《塞尔达传说 缩小帽》(The Minish Cap) GBA 掌机驱动
 // 钻石四键：下黄确认=A（剑、对话、举起），右红道具=B，上绿翻滚=R，左蓝地图=L。
-// 肩键 L/R 对应 L/R。选择/开始 8 帧缓冲。动作键不触发 START。无特权。
+// 肩键 L/R 对应 L/R。选择/开始 8 帧缓冲。动作键不触发 START。无额外开关。
 (function() {
   'use strict';
 
@@ -263,7 +263,7 @@
       applyGuideNotesInTick();
 
       if (typeof gba.tickPaced === 'function') {
-        gba.tickPaced(speedMultiplier || 1);
+        return gba.tickPaced(speedMultiplier || 1) !== false;
       } else {
         var steps = speedMultiplier || 1;
         for (var s = 0; s < steps; s++) { gba.step(); }

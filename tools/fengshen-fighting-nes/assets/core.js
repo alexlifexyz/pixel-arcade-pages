@@ -234,11 +234,29 @@
   }
 
   function warmupFrames() {
-    var cfg = (typeof window !== "undefined" && window.GGEMU_CONFIG) ? window.GGEMU_CONFIG : {};
-    var n = typeof cfg.warmupFrames === "number" ? cfg.warmupFrames : 180;
     if (!nes) return;
-    for (var f = 0; f < n; f++) {
-      nes.frame();
+    var restored = false;
+    try {
+      var lzData = (typeof window !== "undefined" && window.BOOT_STATE_LZ) ? window.BOOT_STATE_LZ : null;
+      var lzs = (typeof window !== "undefined" && window.LZString) ? window.LZString : (typeof LZString !== "undefined" ? LZString : null);
+      if (lzData && lzs && typeof lzs.decompressFromBase64 === "function") {
+        var dec = lzs.decompressFromBase64(lzData);
+        if (dec) {
+          nes.fromJSON(JSON.parse(dec));
+          nes.frame();
+          nes.frame();
+          restored = true;
+        }
+      }
+    } catch (_) {
+      restored = false;
+    }
+    if (!restored) {
+      var cfg = (typeof window !== "undefined" && window.GGEMU_CONFIG) ? window.GGEMU_CONFIG : {};
+      var n = typeof cfg.warmupFrames === "number" ? cfg.warmupFrames : 180;
+      for (var f = 0; f < n; f++) {
+        nes.frame();
+      }
     }
     nes.buttonUp(1, NES_BTN.start);
     clearAudioRing();
@@ -329,19 +347,20 @@
       var steps = 0;
       while (accumulator >= FRAME_MS && steps < maxSteps) {
         accumulator -= FRAME_MS;
-        setBtn(NES_BTN.up, eff("up"));
-        setBtn(NES_BTN.down, eff("down"));
-        setBtn(NES_BTN.left, eff("left"));
-        setBtn(NES_BTN.right, eff("right"));
-        setBtn(NES_BTN.a, eff("a") || eff("x") || eff("y"));
-        setBtn(NES_BTN.b, eff("b") || eff("y"));
-
+        var inBattle = !!(nes.cpu && nes.cpu.mem && nes.cpu.mem[0x0082] > 0 && nes.cpu.mem[0x0087] > 0);
         var selDown = rawButtons.select || holdBuffer.select > 0;
         var stDown = rawButtons.start || holdBuffer.start > 0;
         if (holdBuffer.select > 0) holdBuffer.select--;
         if (holdBuffer.start > 0) holdBuffer.start--;
+
+        setBtn(NES_BTN.up, eff("up"));
+        setBtn(NES_BTN.down, eff("down"));
+        setBtn(NES_BTN.left, eff("left"));
+        setBtn(NES_BTN.right, eff("right"));
+        setBtn(NES_BTN.a, eff("a") || eff("x") || eff("y") || (!inBattle && stDown));
+        setBtn(NES_BTN.b, eff("b") || eff("y"));
         setBtn(NES_BTN.select, selDown);
-        setBtn(NES_BTN.start, stDown);
+        setBtn(NES_BTN.start, inBattle ? stDown : false);
 
         nes.frame();
         applyGuideStep();
@@ -411,7 +430,7 @@
           name: "操作出招与对局攻略",
           shortDesc: "点击查看：选人开战、发波搓招与背对背转身技巧",
           btnText: "查看攻略",
-          desc: "一、菜单与选人\n1. 开场诗卷轴可用【START】跳过进入金榜主菜单，选「一決雌雄（双人）」「過關斬將（闯关）」或「隔岸觀火（观战）」，按【START】确认。\n2. 选人页使用摇杆挑选姜子牙、杨戬、雷震子、黄天化、黄飞虎、韦护、土行孙、哪吒共八位角色，按【A】或【B】开打。\n\n二、基础按键与出招\n1. 摇杆：左右移动、下蹲防守、上拉起跳；快速双击【→ →】或【← ←】可向前/后疾冲。\n2. 【B】：近身拳脚普攻（贴脸连点压制对手）。\n3. 【A】：重击踢腿与聚波起手；【X】快捷重击，【Y】一键聚气（等价同时按 A+B）。\n4. 远程发波：面朝右侧时在摇杆上快速滑出【↓ →】接【A】即可聚出元气光弹远程打击（面朝左侧改为【↓ ←】接【A】）；【SELECT】可触发冲刺步法。\n\n三、实用对局技巧\n若双方在空中或疾冲贴身交错后短暂背对背，只需向上轻跳一下或松手回中立姿势，落地后角色便会自动转回面向对手；也可随时开启下方「乾坤护体」稳步练招。"
+          desc: "一、快速开战与选人\n1. 开机已跳过漫长片头直达「過關斬將」单人闯关八人选人界面，使用摇杆挑选姜子牙、杨戬、雷震子、黄天化、黄飞虎、韦护、土行孙、哪吒共八位角色，按【A】、【B】或【START】即可开战。\n\n二、基础按键与出招\n1. 摇杆：左右移动、下蹲防守、上拉起跳；快速双击【→ →】或【← ←】可向前/后疾冲。\n2. 【B】：近身拳脚普攻（贴脸连点压制对手）。\n3. 【A】：重击踢腿与聚波起手；【X】快捷重击，【Y】一键聚气（等价同时按 A+B）。\n4. 远程发波：面朝右侧时在摇杆上快速滑出【↓ →】接【A】即可聚出元气光弹远程打击（面朝左侧改为【↓ ←】接【A】）；【SELECT】可触发冲刺步法。\n\n三、实用对局技巧\n若双方在空中或疾冲贴身交错后短暂背对背，只需向上轻跳一下或松手回中立姿势，落地后角色便会自动转回面向对手；也可随时开启下方「乾坤护体」稳步练招。"
         },
         { id: "vitality", name: "乾坤护体", desc: "对战中维持 1P 体力饱满，随时可关回原版难度", active: !!guideState.vitality }
       ];

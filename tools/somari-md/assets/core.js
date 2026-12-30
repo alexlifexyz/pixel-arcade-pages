@@ -14,7 +14,7 @@
   "use strict";
 
   var cfg = (typeof window !== "undefined" && window.GGEMU_CONFIG) ? window.GGEMU_CONFIG : {};
-  var gameName = cfg.gameName || cfg.title || "世嘉游戏";
+  var gameName = cfg.gameName || cfg.title || "索马里：冒险家";
   var WARMUP_FRAMES = typeof cfg.warmupFrames === "number" ? cfg.warmupFrames : 60;
   var WARMUP_START_PULSES = !!cfg.warmupStartPulses;
 
@@ -170,6 +170,16 @@
     try {
       if (typeof window !== "undefined" && window.xhs && window.xhs.setInnerAudioOption) {
         window.xhs.setInnerAudioOption({ obeyMuteSwitch: false });
+      }
+    } catch (_) {}
+    try {
+      if (typeof window !== "undefined" && window.xhs && window.xhs.miniTool && typeof window.xhs.miniTool.enableAudio === "function") {
+        if (!(audioCtx && audioCtx.state === "running" && window.__ggEnableAudioTs)) {
+          if (!window.__ggEnableAudioTs || Date.now() - window.__ggEnableAudioTs >= 2500) {
+            window.__ggEnableAudioTs = Date.now();
+            window.xhs.miniTool.enableAudio();
+          }
+        }
       }
     } catch (_) {}
   }
@@ -557,7 +567,20 @@
       }
     },
 
+    setMuted: function(muted) {
+      this.setMute(muted);
+    },
+
+    toggleMute: function() {
+      this.setMute(!isMute);
+      return isMute;
+    },
+
     isMuted: function() {
+      return isMute;
+    },
+
+    isMute: function() {
       return isMute;
     },
 
@@ -584,6 +607,10 @@
       } catch (_) {
         return null;
       }
+    },
+
+    getAudioNode: function() {
+      return this.connectRecordingAudio();
     },
 
     audioDiag: function() {

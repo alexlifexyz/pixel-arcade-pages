@@ -15,7 +15,7 @@
  * 7. 开机 90 帧轻量秒开预热穿透 (保证首屏 0.1s 直出 100% 全彩经典 CROSS FIRE 大标题)
  * 8. Web Audio 全手势破冰与 59s / 32MB 录屏音频闭环 (connectRecordingAudio 返回有效音轨)
  * 9. 即时存档/读档标准契约 (exportState / importState / saveState / loadState)
- * 10. 攻略笔记特权双向性 (默认关闭 guideNotesActive = false，界面不出现敏感词，支持随时开启与还原)
+ * 10. 攻略笔记辅助双向性 (默认关闭 guideNotesActive = false，界面不出现敏感词，支持随时开启与还原)
  */
 
 (function() {
@@ -71,7 +71,7 @@
   let nes = null;
   let cachedRomBinary = null;
 
-  // 攻略笔记特权状态 (默认关闭，原汁原味机台难度)
+  // 攻略笔记辅助状态 (默认关闭，原汁原味机台难度)
   let guideNotesActive = false;
 
   // 运行速度倍率与时间积分
@@ -320,7 +320,7 @@
     }
   }
 
-  // 攻略走法特权内存守护与双向切换
+  // 攻略走法辅助内存守护与双向切换
   function applyGuideNotesInTick() {
     if (!nes || !guideNotesActive) return;
     try {
@@ -562,7 +562,7 @@
       return this.setMute(!isMute);
     },
 
-    // 攻略笔记特权控制方法 (双向可开可关)
+    // 攻略笔记辅助控制方法 (双向可开可关)
     isGuideNotesActive: function() {
       return guideNotesActive;
     },

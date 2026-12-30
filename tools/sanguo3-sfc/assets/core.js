@@ -60,9 +60,14 @@
   const SCREEN_HEIGHT = 224;
 
   // 模拟器状态与时间累加
+  // 启用外部单一 rAF 主循环模式，阻止 sfc.min.js 创建第二条 rAF 或空壳 AudioContext
+  window.SUPERNINTENDO_EXTERNAL_LOOP = true;
+
   let isBooted = false;
   let speedMultiplier = 1;
   let hostCallbacks = null;
+  let lastRenderTime = 0;
+  const SFC_FRAME_MS = 1000 / 60.0988;
 
   // ==========================================
   // 现代 32768 环形缓冲区 (Ring Buffer) 音频架构
@@ -78,6 +83,7 @@
   let audioCtx = null;
   let audioScriptNode = null;
   let masterGainNode = null;
+  let recTapGain = null;
   let mediaStreamDest = null;
   let isMute = false;
 
@@ -133,21 +139,54 @@
     return bytes.buffer;
   }
 
+  // 复用底层视图，避免每帧重复构造 TypedArray 产生 GC 抖动
+  let audioHeapI32 = null;
+  let audioHeapBuf = null;
+  let audioSoundPtr = -1;
+  let audioSoundF32 = null;
+  // 依据实际产流速率动态校准播放时钟，掉帧降速时自动同步避免长期欠载咔哒声
+  let measuredProdRate = 35900;
+  let prodWinSamples = 0;
+  let prodWinStart = 0;
+
   // Ping-Pong 双缓冲精准翻转推流 (比率严格保持 1:1 杜绝重复帧与积压)
   function pushAudioSamples(ptr, heapF32) {
     if (!ptr || !heapF32) return;
     const mod = window.SuperNintendoModule;
     if (!mod || !mod.HEAP8) return;
 
-    const h32 = new Int32Array(mod.HEAP8.buffer);
-    const curToggle = h32[24052];
+    if (!audioHeapI32 || audioHeapBuf !== mod.HEAP8.buffer) {
+      audioHeapI32 = new Int32Array(mod.HEAP8.buffer);
+      audioHeapBuf = mod.HEAP8.buffer;
+      audioSoundPtr = -1;
+      audioSoundF32 = null;
+    }
+    const curToggle = audioHeapI32[24052];
     if (curToggle === lastTogglePos) {
       // 这一帧 C 内核在累加未产出新 2048 块，直接跳过
       return;
     }
     lastTogglePos = curToggle;
 
-    const soundBuf = new Float32Array(heapF32.buffer, ptr, 4096);
+    if (audioSoundPtr !== ptr || !audioSoundF32) {
+      audioSoundF32 = new Float32Array(heapF32.buffer, ptr, 4096);
+      audioSoundPtr = ptr;
+    }
+    const soundBuf = audioSoundF32;
+    const nowMs = (typeof performance !== "undefined" && performance.now) ? performance.now() : Date.now();
+    if (!prodWinStart) prodWinStart = nowMs;
+    prodWinSamples += 2048;
+    if (nowMs - prodWinStart >= 1000) {
+      const span = nowMs - prodWinStart;
+      if (span <= 2500) {
+        const measured = prodWinSamples * 1000 / span;
+        if (measured >= 12000 && measured <= 40000) {
+          measuredProdRate = measuredProdRate * 0.6 + measured * 0.4;
+        }
+      }
+      prodWinSamples = 0;
+      prodWinStart = nowMs;
+    }
     for (let i = 0; i < 2048; i++) {
       ringBufferL[audioWritePtr] = soundBuf[i];
       ringBufferR[audioWritePtr] = soundBuf[i + 2048];
@@ -174,21 +213,27 @@
     }
 
     const hostSampleRate = (audioCtx && audioCtx.sampleRate) ? audioCtx.sampleRate : 44100;
-    const sfcSampleRate = 36000;
-    const step = sfcSampleRate / hostSampleRate;
+    // 使用实测产流速率作为基准时钟，与内核真实产率对齐，消除长期慢漏与降频欠载
+    const sfcSampleRate = measuredProdRate;
+    const baseStep = sfcSampleRate / hostSampleRate;
 
     // 计算当前环形缓冲区内可用采样量
     let available = audioWritePtr - Math.floor(audioReadPtr);
     if (available < 0) available += RING_SIZE;
 
-    // 缓冲区保护: 若积压严重 (超过 16384 样本)，追赶丢弃旧样本
-    if (available > 16384) {
-      audioReadPtr = (audioWritePtr - 4096 + RING_SIZE) & (RING_SIZE - 1);
-      available = 4096;
+    // 缓冲区保护: 若积压超过 24576 样本，回落到 8192（约 228ms）抗震水位，避免一两次掉帧就触发欠载
+    if (available > 24576) {
+      audioReadPtr = (audioWritePtr - 8192 + RING_SIZE) & (RING_SIZE - 1);
+      available = 8192;
     }
 
-    // 若样本过少 (不足 64 样本)，静音填充防爆音
-    if (available < 64) {
+    // 自适应采样时钟: 低水位略放慢消费回填缓冲，高水位略加快回落，最大偏移 1.5% 听感不可察
+    let step = baseStep;
+    if (available < 4096) step = baseStep * 0.985;
+    else if (available < 6144) step = baseStep * 0.994;
+    else if (available > 14336) step = baseStep * 1.005;
+
+    if (available < 2) {
       for (let i = 0; i < outLen; i++) {
         outL[i] = 0.0;
         outR[i] = 0.0;
@@ -196,8 +241,14 @@
       return;
     }
 
-    // 线性插值重采样
-    for (let i = 0; i < outLen; i++) {
+    // 线性插值重采样（按实际可用量截断，缺口只补零不整块静音）
+    const startRead = audioReadPtr;
+    let i = 0;
+    for (; i < outLen; i++) {
+      let dist = audioReadPtr - startRead;
+      if (dist < 0) dist += RING_SIZE;
+      if (dist >= available - 1) break;
+
       const idx0 = Math.floor(audioReadPtr);
       const idx1 = (idx0 + 1) & (RING_SIZE - 1);
       const frac = audioReadPtr - idx0;
@@ -210,7 +261,15 @@
       outL[i] = sL0 + (sL1 - sL0) * frac;
       outR[i] = sR0 + (sR1 - sR0) * frac;
 
-      audioReadPtr = (audioReadPtr + step) % RING_SIZE;
+      audioReadPtr += step;
+      if (audioReadPtr >= RING_SIZE) audioReadPtr -= RING_SIZE;
+    }
+    if (i < outLen) {
+      for (; i < outLen; i++) {
+        outL[i] = 0.0;
+        outR[i] = 0.0;
+      }
+      audioReadPtr = audioWritePtr;
     }
   }
 
@@ -239,6 +298,10 @@
       audioCtx = null;
       audioScriptNode = null;
       masterGainNode = null;
+      recTapGain = null;
+      mediaStreamDest = null;
+      window.SUPERNINTENDO_AUDIO_CONTEXT = null;
+      window.SUPERNINTENDO_MASTER_GAIN = null;
     }
 
     if (!audioCtx) {
@@ -254,14 +317,19 @@
       masterGainNode = audioCtx.createGain();
       masterGainNode.gain.value = isMute ? 0.0 : 1.0;
       masterGainNode.connect(audioCtx.destination);
+      recTapGain = audioCtx.createGain();
+      recTapGain.gain.value = 1.0;
+      masterGainNode.connect(recTapGain);
+      window.SUPERNINTENDO_AUDIO_CONTEXT = audioCtx;
+      window.SUPERNINTENDO_MASTER_GAIN = masterGainNode;
     }
 
-    if (audioCtx && audioCtx.state === "suspended") {
-      audioCtx.resume().catch(function() {});
+    if (!isMute && audioCtx && audioCtx.state !== "running" && audioCtx.state !== "closed") {
+      try { audioCtx.resume().catch(function() {}); } catch (_) {}
     }
 
     // 3. 移动端 WebKit DAC 通电破冰 (播放 1 样本微脉冲解锁 CoreAudio 硬件总线)
-    if (audioCtx && primeCount < 6) {
+    if (!isMute && audioCtx && primeCount < 6) {
       primeCount++;
       try {
         const dummy = audioCtx.createBufferSource();
@@ -290,8 +358,8 @@
           } else {
             audioScriptNode.connect(audioCtx.destination);
           }
-          if (mediaStreamDest && masterGainNode) {
-            try { masterGainNode.connect(mediaStreamDest); } catch (_) {}
+          if (mediaStreamDest && recTapGain) {
+            try { recTapGain.connect(mediaStreamDest); } catch (_) {}
           }
           audioReadPtr = audioWritePtr;
         }
@@ -301,21 +369,50 @@
     }
   }
 
-  // 注册全量手势监听 (捕获阶段，防止被 preventDefault 吞没)
+  // 注册全量手势监听与前后台切回多重自愈 (防录屏发笔记返回失声)
   if (typeof window !== "undefined") {
     const AUDIO_GESTURES = ["touchstart", "touchend", "click", "keydown", "mousedown"];
     AUDIO_GESTURES.forEach(function(evt) {
       window.addEventListener(evt, function() {
+        if (isMute) return;
         if (!audioScriptNode || primeCount < 6 || (audioCtx && audioCtx.state !== "running")) {
           activateAudio();
         }
       }, { passive: true, capture: true });
       document.addEventListener(evt, function() {
+        if (isMute) return;
         if (!audioScriptNode || primeCount < 6 || (audioCtx && audioCtx.state !== "running")) {
           activateAudio();
         }
       }, { passive: true, capture: true });
     });
+
+    function scheduleRevive() {
+      if (isMute) return;
+      const revive = function(resetPtr) {
+        if (isMute) return;
+        activateAudio();
+        // 仅在恢复时积压超过 8192 样本才裁剪旧数据，避免把正常缓冲清空造成返回后连续断音
+        if (resetPtr) {
+          let avail = audioWritePtr - Math.floor(audioReadPtr);
+          if (avail < 0) avail += RING_SIZE;
+          if (avail > 8192) {
+            audioReadPtr = (audioWritePtr - 4096 + RING_SIZE) & (RING_SIZE - 1);
+          }
+        }
+      };
+      revive(true);
+      setTimeout(function() { revive(false); }, 120);
+      setTimeout(function() { revive(false); }, 450);
+      setTimeout(function() { revive(false); }, 1100);
+    }
+    window.addEventListener("pageshow", scheduleRevive, { passive: true });
+    window.addEventListener("focus", scheduleRevive, { passive: true });
+    if (typeof document !== "undefined") {
+      document.addEventListener("visibilitychange", function() {
+        if (!document.hidden) scheduleRevive();
+      }, { passive: true });
+    }
   }
 
   // 同步按键掩码至全局变量
@@ -407,7 +504,9 @@
           }
           const targetContainerId = (containerEl && typeof containerEl.id === "string" && containerEl.id) ? containerEl.id : "sfc-container";
 
-          // 挂载 ROM 并初始化模拟器
+          // 挂载 ROM 并初始化模拟器 (禁用 sfc.min.js 自主 rAF 与空壳 AudioContext)
+          window.SUPERNINTENDO_EXTERNAL_LOOP = true;
+          activateAudio();
           if (typeof window.embedSuperNintendo === "function") {
             window.embedSuperNintendo({
               name: "三国志3",
@@ -429,10 +528,11 @@
             window.SUPERNINTENDO_KEY_INPUT_1 = 0;
           }
 
+          if (typeof window.stepSuperNintendoRenderFrame === "function") {
+            window.stepSuperNintendoRenderFrame();
+          }
+          lastRenderTime = 0;
           isBooted = true;
-
-          // 尝试手势激活
-          activateAudio();
 
           // 触发外壳就绪渲染循环
           if (hostCallbacks && typeof hostCallbacks.onReady === "function") {
@@ -490,13 +590,25 @@
         syncKeyInput();
       }
 
-      // 3× 加速真实单步推进
-      if (speedMultiplier > 1 && typeof window.stepSuperNintendoFrame === "function") {
-        const extraSteps = speedMultiplier - 1;
-        for (let i = 0; i < extraSteps; i++) {
-          window.stepSuperNintendoFrame();
+      // 单一 rAF 主循环驱动: 60.0988fps 精准节流并在 paintFrame drawImage 之前完成 putImageData + audio hook
+      const now = (typeof performance !== "undefined" && performance.now) ? performance.now() : Date.now();
+      if (lastRenderTime === 0) lastRenderTime = now;
+      const elapsed = now - lastRenderTime;
+      if (elapsed >= SFC_FRAME_MS - 1) {
+        if (elapsed > SFC_FRAME_MS * 3) lastRenderTime = now;
+        else lastRenderTime += SFC_FRAME_MS;
+        if (speedMultiplier > 1 && typeof window.stepSuperNintendoFrame === "function") {
+          const extraSteps = speedMultiplier - 1;
+          for (let i = 0; i < extraSteps; i++) {
+            window.stepSuperNintendoFrame();
+          }
         }
+        if (typeof window.stepSuperNintendoRenderFrame === "function") {
+          window.stepSuperNintendoRenderFrame();
+        }
+        return true;
       }
+      return false;
     },
 
     // 速度倍率设置契约
@@ -591,9 +703,16 @@
         }
 
         // 重新确保声音状态
+        if (typeof window.stepSuperNintendoRenderFrame === "function") {
+          window.stepSuperNintendoRenderFrame();
+        }
+        lastRenderTime = 0;
+        audioReadPtr = audioWritePtr;
+
         if (masterGainNode) {
           masterGainNode.gain.value = isMute ? 0.0 : 1.0;
         }
+        if (!isMute) activateAudio();
 
         return true;
       } catch (err) {
@@ -605,13 +724,20 @@
     // 59s 录屏音频闭环契约
     connectRecordingAudio: function() {
       activateAudio();
-      if (!audioCtx) return null;
+      if (!audioCtx || typeof audioCtx.createMediaStreamDestination !== "function") return null;
 
       try {
-        if (!mediaStreamDest && audioCtx.createMediaStreamDestination) {
+        const existingTracks = (mediaStreamDest && mediaStreamDest.stream) ? mediaStreamDest.stream.getAudioTracks() : null;
+        const hasLive = existingTracks && existingTracks.length > 0 && existingTracks[0].readyState === "live";
+        if (!hasLive) {
+          if (mediaStreamDest && recTapGain) {
+            try { recTapGain.disconnect(mediaStreamDest); } catch (_) {}
+          }
           mediaStreamDest = audioCtx.createMediaStreamDestination();
-          if (masterGainNode) {
-            masterGainNode.connect(mediaStreamDest);
+          if (recTapGain) {
+            try { recTapGain.connect(mediaStreamDest); } catch (_) {}
+          } else if (masterGainNode) {
+            try { masterGainNode.connect(mediaStreamDest); } catch (_) {}
           }
         }
         if (mediaStreamDest && mediaStreamDest.stream) {
@@ -624,6 +750,27 @@
         console.warn("[SFC connectRecordingAudio error]", err);
       }
       return null;
+    },
+
+    // 录屏结束后彻底释放 MediaStreamDestination，避免 iOS 音频会话停留在采集模式导致持续卡顿
+    stopRecordingAudio: function() {
+      try {
+        if (mediaStreamDest) {
+          if (recTapGain) {
+            try { recTapGain.disconnect(mediaStreamDest); } catch (_) {}
+          }
+          if (masterGainNode) {
+            try { masterGainNode.disconnect(mediaStreamDest); } catch (_) {}
+          }
+          try {
+            const tracks = mediaStreamDest.stream ? mediaStreamDest.stream.getTracks() : [];
+            for (let i = 0; i < tracks.length; i++) {
+              try { tracks[i].stop(); } catch (_) {}
+            }
+          } catch (_) {}
+        }
+      } catch (_) {}
+      mediaStreamDest = null;
     },
 
     // 手势破冰与音频恢复接口

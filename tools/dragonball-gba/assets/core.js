@@ -16,7 +16,8 @@
   var recAudioDest = null;
   var hostCallbacks = null;
   var targetRomData = null;
-  var holdBuffers = {};
+  var audioConnected = false;
+  var minHoldFrames = {};
   var userPressed = {};
 
   var padConfig = {
@@ -107,9 +108,10 @@
       ctx.resume().catch(function() {});
     }
 
-    if (ctx && gba.audio.jsAudio) {
+    if (ctx && gba.audio.jsAudio && !audioConnected) {
       try {
         gba.audio.jsAudio.connect(ctx.destination);
+        audioConnected = true;
       } catch (_) {}
     }
 
@@ -180,6 +182,7 @@
 
       try {
         gba = new GBAClass();
+        audioConnected = false;
         gba.setCanvas(canvas);
         if (targetRomData) {
           gba.setRom(targetRomData);
@@ -203,7 +206,7 @@
         }
       }
 
-      holdBuffers = {};
+      minHoldFrames = {};
       userPressed = {};
       runBootWarmup();
 
@@ -236,8 +239,9 @@
       }
       if (gba.audio && !isMute) {
         gba.audio.writeEnable(1);
+        activateAudio();
       }
-      holdBuffers = {};
+      minHoldFrames = {};
       userPressed = {};
       runBootWarmup();
     },
@@ -245,16 +249,30 @@
     tick: function() {
       if (!gba) return;
       try {
-        for (var k in holdBuffers) {
-          if (holdBuffers.hasOwnProperty(k)) {
-            if (holdBuffers[k] > 0) {
-              holdBuffers[k]--;
-              if (holdBuffers[k] <= 0 && !userPressed[k]) {
-                var idx = mapButtonToGbaKey(k);
-                if (idx >= 0) {
-                  gba.keypad.currentDown |= (1 << idx);
-                }
-              }
+        function syncKeypad() {
+          if (!gba || !gba.keypad) return;
+          var mask = 0x03FF;
+          var k, idx;
+          for (k in userPressed) {
+            if (userPressed.hasOwnProperty(k) && userPressed[k]) {
+              idx = mapButtonToGbaKey(k);
+              if (idx >= 0) mask &= ~(1 << idx);
+            }
+          }
+          for (k in minHoldFrames) {
+            if (minHoldFrames.hasOwnProperty(k) && minHoldFrames[k] > 0) {
+              idx = mapButtonToGbaKey(k);
+              if (idx >= 0) mask &= ~(1 << idx);
+            }
+          }
+          gba.keypad.currentDown = mask;
+        }
+
+        function onBeforeStep() {
+          syncKeypad();
+          for (var k in minHoldFrames) {
+            if (minHoldFrames.hasOwnProperty(k) && minHoldFrames[k] > 0) {
+              minHoldFrames[k]--;
             }
           }
         }
@@ -263,53 +281,48 @@
           gba.audio.writeEnable(1);
         }
 
+        var steps = Math.max(1, Math.min(speedMultiplier, 3));
         if (typeof gba.tickPaced === 'function') {
-          gba.tickPaced(Math.max(1, Math.min(speedMultiplier, 3)));
+          return gba.tickPaced(steps, onBeforeStep) !== false;
         } else {
-          var steps = Math.max(1, Math.min(speedMultiplier, 3));
-          for (var s = 0; s < steps; s++) { gba.step(); }
+          for (var s = 0; s < steps; s++) {
+            onBeforeStep();
+            gba.step();
+          }
         }
+        syncKeypad();
       } catch (err) {}
     },
 
     setButton: function(btnId, pressed) {
       activateAudio();
       var norm = String(btnId || "").toLowerCase().replace(/^btn-/, "");
-
-      if (norm === 'start') {
-        if (pressed) {
-          userPressed['start'] = true;
-          holdBuffers['start'] = 8;
-          userPressed['a'] = true;
-          holdBuffers['a'] = 8;
-          gba.keypad.currentDown &= ~(1 << gba.keypad.START);
-          gba.keypad.currentDown &= ~(1 << gba.keypad.A);
-        } else {
-          userPressed['start'] = false;
-          userPressed['a'] = false;
-          if (!holdBuffers['start'] || holdBuffers['start'] <= 0) {
-            gba.keypad.currentDown |= (1 << gba.keypad.START);
-          }
-          if (!holdBuffers['a'] || holdBuffers['a'] <= 0) {
-            gba.keypad.currentDown |= (1 << gba.keypad.A);
-          }
-        }
-        return;
-      }
-
       var keyIdx = mapButtonToGbaKey(norm);
-      if (keyIdx >= 0 && gba && gba.keypad) {
-        if (pressed) {
-          userPressed[norm] = true;
-          holdBuffers[norm] = 8;
-          gba.keypad.currentDown &= ~(1 << keyIdx);
-        } else {
-          userPressed[norm] = false;
-          if (!holdBuffers[norm] || holdBuffers[norm] <= 0) {
-            gba.keypad.currentDown |= (1 << keyIdx);
-          }
+      if (keyIdx < 0 || !gba || !gba.keypad) return;
+
+      if (pressed) {
+        userPressed[norm] = true;
+        // 方向键与动作键仅保底 1 帧防同帧漏采样，松手即刻释放，确保双击疾跑与高频连招零粘滞；仅 START/SELECT 保底 4 帧
+        minHoldFrames[norm] = (norm === 'start' || norm === 'select') ? 4 : 1;
+      } else {
+        userPressed[norm] = false;
+      }
+
+      var mask = 0x03FF;
+      var k, idx;
+      for (k in userPressed) {
+        if (userPressed.hasOwnProperty(k) && userPressed[k]) {
+          idx = mapButtonToGbaKey(k);
+          if (idx >= 0) mask &= ~(1 << idx);
         }
       }
+      for (k in minHoldFrames) {
+        if (minHoldFrames.hasOwnProperty(k) && minHoldFrames[k] > 0) {
+          idx = mapButtonToGbaKey(k);
+          if (idx >= 0) mask &= ~(1 << idx);
+        }
+      }
+      gba.keypad.currentDown = mask;
     },
 
     buttonDown: function(btnId) {
@@ -329,6 +342,15 @@
     },
 
     isMuted: function() {
+      return isMute;
+    },
+
+    isMute: function() {
+      return isMute;
+    },
+
+    toggleMute: function() {
+      coreInstance.setMute(!isMute);
       return isMute;
     },
 
@@ -379,6 +401,7 @@
         gba.defrost(rawState);
         if (gba.audio && !isMute) {
           gba.audio.writeEnable(1);
+          activateAudio();
         }
         return true;
       } catch (e) {
@@ -411,6 +434,10 @@
       return null;
     },
 
+    getAudioNode: function() {
+      return (gba && gba.audio && gba.audio.jsAudio) ? gba.audio.jsAudio : null;
+    },
+
     activateAudio: activateAudio,
     resumeAudio: activateAudio,
     audioDiag: function() {
@@ -432,6 +459,7 @@
         if (gba.audio && gba.audio.clear) gba.audio.clear();
         gba = null;
       }
+      audioConnected = false;
     }
   };
 

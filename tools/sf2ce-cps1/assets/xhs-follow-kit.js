@@ -86,6 +86,8 @@
       '#xhs-fk-guide .fk-box{position:relative;padding:10px 13px;border-radius:14px;background:rgba(20,24,36,0.96);border:1px solid rgba(255,255,255,0.42);box-shadow:0 10px 26px rgba(0,0,0,0.42);color:#ffffff;}' +
       '#xhs-fk-guide .fk-gt{font:700 12.5px/1.3 -apple-system,PingFang SC,sans-serif;margin-bottom:5px;}' +
       '#xhs-fk-guide .fk-gs{font:11.5px/1.5 -apple-system,PingFang SC,sans-serif;color:rgba(255,255,255,0.84);white-space:pre-line;}' +
+      '#xhs-fk-guide .fk-reward-btn{display:none;margin-top:9px;width:100%;height:32px;border:0;border-radius:10px;background:#e8473b;color:#ffffff;font:700 12px/1 -apple-system,PingFang SC,sans-serif;cursor:pointer;touch-action:manipulation;}' +
+      '#xhs-fk-guide .fk-reward-btn.is-show{display:block;}' +
       '#xhs-fk-toast{position:fixed;left:50%;bottom:96px;transform:translateX(-50%);z-index:9998;background:rgba(20,24,36,0.94);border:1px solid rgba(255,255,255,0.28);color:#ffffff;padding:8px 16px;border-radius:18px;font:600 13px/1.3 -apple-system,PingFang SC,sans-serif;opacity:0;pointer-events:none;transition:opacity .2s ease;white-space:nowrap;}' +
       '#xhs-fk-toast.is-show{opacity:1;}';
     var targetHead = document.head || document.body;
@@ -112,8 +114,16 @@
       el.id = 'xhs-fk-guide';
       el.innerHTML =
         '<div class="fk-arrow"></div>' +
-        '<div class="fk-box"><div class="fk-gt"></div><div class="fk-gs"></div></div>';
+        '<div class="fk-box"><div class="fk-gt"></div><div class="fk-gs"></div><button type="button" class="fk-reward-btn">赞赏支持作者</button></div>';
       document.body.appendChild(el);
+      var rwBtn = el.querySelector('.fk-reward-btn');
+      if (rwBtn) {
+        rwBtn.addEventListener('click', function (ev) {
+          ev.stopPropagation();
+          hideMenuGuide();
+          triggerReward();
+        });
+      }
       el.addEventListener('click', function (ev) {
         ev.stopPropagation();
         hideMenuGuide();
@@ -121,8 +131,14 @@
     }
     var gt = el.querySelector('.fk-gt');
     var gs = el.querySelector('.fk-gs');
+    var rw = el.querySelector('.fk-reward-btn');
     if (gt) gt.textContent = title || BRAND.name;
     if (gs) gs.textContent = stepText || ('1. 点击右上角「···」\n2. 点作者旁「关注」进主页\n' + BRAND.desc);
+    if (rw) {
+      checkRewardAvailable().then(function (ok) {
+        if (rw && rw.classList) rw.classList.toggle('is-show', !!ok);
+      });
+    }
     if (el.classList) el.classList.add('is-show');
     if (guideTimer) clearTimeout(guideTimer);
     guideTimer = setTimeout(hideMenuGuide, 6000);
@@ -152,15 +168,16 @@
     if (!chip) return;
     var txt = chip.querySelector('.fk-txt');
     if (isFollowed()) {
+      chip.classList.remove('is-hiding', 'is-hidden');
       chip.classList.add('is-followed', 'is-calmed');
       if (justFollowed) {
         if (txt) txt.textContent = '已关注 · 欢迎回来';
         setTimeout(function () {
-          chip.classList.add('is-hiding');
-          setTimeout(function () { chip.classList.add('is-hidden'); }, 340);
-        }, 1500);
+          var t = chip && chip.querySelector('.fk-txt');
+          if (t) t.textContent = '百宝箱 200+ ›';
+        }, 1800);
       } else {
-        chip.classList.add('is-hidden');
+        if (txt) txt.textContent = '百宝箱 200+ ›';
       }
     } else {
       chip.classList.remove('is-followed', 'is-hiding', 'is-hidden');
@@ -228,6 +245,170 @@
     if (typeof proceedFn === 'function') proceedFn();
   }
 
+  var rewardInFlight = false;
+  var retentionArmed = false;
+
+  function detectRewardSupportFallback() {
+    return new Promise(function (resolve) {
+      var mt = root.xhs && root.xhs.miniTool;
+      if (!mt || typeof mt.rewardAuthor !== 'function') {
+        resolve(false);
+        return;
+      }
+      try {
+        var lo = root.xhs && root.xhs.launchOptions;
+        var bv = lo && lo.miniToolEnv && Number(lo.miniToolEnv.buildVersion);
+        if (bv > 0) {
+          resolve(Math.floor(bv / 1000) >= 9533);
+          return;
+        }
+        if (typeof mt.getLaunchOptions === 'function') {
+          mt.getLaunchOptions({
+            success: function (res) {
+              var v = res && res.miniToolEnv && Number(res.miniToolEnv.buildVersion);
+              resolve(v > 0 ? Math.floor(v / 1000) >= 9533 : false);
+            },
+            fail: function () { resolve(false); }
+          });
+          return;
+        }
+      } catch (e) {}
+      resolve(false);
+    });
+  }
+
+  function checkRewardAvailable() {
+    if (root.xhsBridge && typeof root.xhsBridge.canReward === 'function') {
+      return root.xhsBridge.canReward().then(function (st) { return !!(st && st.available); }).catch(function () { return false; });
+    }
+    return detectRewardSupportFallback();
+  }
+
+  function armCloseRetention() {
+    if (retentionArmed) return Promise.resolve(true);
+    return checkRewardAvailable().then(function (ok) {
+      if (!ok || retentionArmed) return false;
+      retentionArmed = true;
+      if (root.xhsBridge && typeof root.xhsBridge.setCloseRetentionEnabled === 'function') {
+        return root.xhsBridge.setCloseRetentionEnabled(true).then(function (r) {
+          if (!r || !r.ok) retentionArmed = false;
+          return !!(r && r.ok);
+        }).catch(function () { retentionArmed = false; return false; });
+      }
+      var mt = root.xhs && root.xhs.miniTool;
+      if (!mt || typeof mt.setCloseRetentionEnabled !== 'function') {
+        retentionArmed = false;
+        return false;
+      }
+      return new Promise(function (resolve) {
+        try {
+          mt.setCloseRetentionEnabled({
+            enabled: true,
+            success: function () { resolve(true); },
+            fail: function () { retentionArmed = false; resolve(false); }
+          });
+        } catch (e) { retentionArmed = false; resolve(false); }
+      });
+    });
+  }
+
+  function triggerReward() {
+    if (rewardInFlight) return Promise.resolve({ ok: false });
+    rewardInFlight = true;
+    var finish = function (ok, reason) {
+      rewardInFlight = false;
+      if (ok) {
+        armCloseRetention();
+        showToast('感谢您的支持，祝您玩得开心');
+      } else if (reason === 'unavailable') {
+        showToast('赞赏功能准备中，感谢心意');
+      } else {
+        showToast('赞赏窗口已关闭');
+      }
+    };
+    if (root.xhsBridge && typeof root.xhsBridge.rewardAuthor === 'function') {
+      return root.xhsBridge.rewardAuthor({ timeoutMs: 15000 }).then(function (res) {
+        finish(!!(res && res.ok), res && res.reason);
+        return res;
+      }).catch(function () {
+        finish(false, 'unavailable');
+        return { ok: false };
+      });
+    }
+    return detectRewardSupportFallback().then(function (ok) {
+      var mt = root.xhs && root.xhs.miniTool;
+      if (!ok || !mt || typeof mt.rewardAuthor !== 'function') {
+        finish(false, 'unavailable');
+        return { ok: false, reason: 'unavailable' };
+      }
+      return new Promise(function (resolve) {
+        var settled = false;
+        var timer = setTimeout(function () {
+          if (settled) return;
+          settled = true;
+          finish(false, 'timeout');
+          resolve({ ok: false, reason: 'timeout' });
+        }, 15000);
+        try {
+          var ret = mt.rewardAuthor({
+            success: function () {
+              if (settled) return;
+              settled = true;
+              clearTimeout(timer);
+              finish(true, 'ok');
+              resolve({ ok: true });
+            },
+            fail: function () {
+              if (settled) return;
+              settled = true;
+              clearTimeout(timer);
+              finish(false, 'fail');
+              resolve({ ok: false, reason: 'fail' });
+            }
+          });
+          if (ret && typeof ret.then === 'function') {
+            ret.then(function () {
+              if (settled) return;
+              settled = true;
+              clearTimeout(timer);
+              finish(true, 'ok');
+              resolve({ ok: true });
+            }, function () {
+              if (settled) return;
+              settled = true;
+              clearTimeout(timer);
+              finish(false, 'fail');
+              resolve({ ok: false, reason: 'fail' });
+            });
+          }
+        } catch (e) {
+          if (settled) return;
+          settled = true;
+          clearTimeout(timer);
+          finish(false, 'exception');
+          resolve({ ok: false, reason: 'exception' });
+        }
+      });
+    });
+  }
+
+  function createRewardCard(descText) {
+    if (typeof document === 'undefined') return null;
+    var card = document.createElement('div');
+    card.style.cssText = 'margin-top:10px;padding:10px 12px;border-radius:12px;background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.28);display:flex;align-items:center;justify-content:space-between;';
+    card.innerHTML =
+      '<div style="flex:1;min-width:0;padding-right:10px;text-align:left;">' +
+        '<div style="font:600 12.5px/1.3 -apple-system,PingFang SC,sans-serif;color:#ffffff;">支持创作者</div>' +
+        '<div style="margin-top:3px;font:11px/1.4 -apple-system,PingFang SC,sans-serif;color:rgba(255,255,255,0.72);">' + (descText || '喜欢这款小工具，欢迎自愿赞赏支持维护') + '</div>' +
+      '</div>' +
+      '<button type="button" style="flex-shrink:0;height:28px;padding:0 11px;border:1px solid rgba(255,255,255,0.45);border-radius:14px;background:rgba(255,255,255,0.12);color:#ffffff;font:600 11.5px/1 -apple-system,PingFang SC,sans-serif;">赞赏支持</button>';
+    card.addEventListener('click', function (ev) {
+      if (ev && ev.stopPropagation) ev.stopPropagation();
+      triggerReward();
+    });
+    return card;
+  }
+
   function mount() {
     if (typeof document === 'undefined' || !document.body) return;
     injectStyles();
@@ -248,6 +429,7 @@
     }
     syncChipUI(false);
     if (!isFollowed()) pulse(4000);
+    setTimeout(armCloseRetention, 25000);
   }
 
   if (typeof document !== 'undefined') {
@@ -311,6 +493,10 @@
     showBubble: function () { pulse(3000); },
     hideBubble: hideMenuGuide,
     createBrandCard: createBrandCard,
+    canReward: checkRewardAvailable,
+    triggerReward: triggerReward,
+    armCloseRetention: armCloseRetention,
+    createRewardCard: createRewardCard,
     triggerSmartFollow: function (reason) { trigger(reason); },
     triggerRecordBubble: function () { pulse(3000); },
     showTwoStepGuide: function () { trigger(); },

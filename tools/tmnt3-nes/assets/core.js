@@ -34,13 +34,13 @@
   let selectHoldFrames = 0;
   let aHoldFrames = 0;
   let bHoldFrames = 0;
-  let superStep = 0; // 必杀技绝招微步进时序状态机
+  let superStep = 0; // 招牌绝招微步进时序状态机
 
   // 通关笔记状态管理（默认均关闭，需关注作者解锁）
   let guideUnlocked = false;
   const guideOptions = {
     lives: false,       // 增援储备（无数条命）
-    invincible: false   // 龟壳防护（免伤不减体力，直接无敌）
+    invincible: false   // 龟壳防护（免伤不减体力，全免伤状态）
   };
 
   try {
@@ -280,7 +280,7 @@
     { id: "start", label: "开始" }
   ];
 
-  // 动作键定义（经典钻石四键：上X必杀、下B跳跃、右A攻击、左Y连发；纯英文字母粗体铭文）
+  // 动作键定义（经典钻石四键：上X绝招、下B跳跃、右A攻击、左Y连发；纯英文字母粗体铭文）
   const ACTIONS = [
     { id: "x", label: "X", key: "X" },  // 正上方：四龟专属大绝招 (A+B)
     { id: "a", label: "A", key: "A" },  // 正右方：普通攻击 (FC B 键)
@@ -512,7 +512,7 @@
       const effectiveStartP2 = rawButtonsP2.start || (startHoldFramesP2 > 0);
       const effectiveSelectP2 = rawButtonsP2.select || (selectHoldFramesP2 > 0);
 
-      // 一键必杀绝招宏：四龟专属大绝招 (快速从 B 到 A 极速滑键时序，第 1 帧先轻起跳，第 2 帧起立即爆发专属绝技)
+      // 一键绝招绝招宏：四龟专属大绝招 (快速从 B 到 A 极速滑键时序，第 1 帧先轻起跳，第 2 帧起立即爆发专属绝技)
       let superJump = false;   // NES 跳跃 (B 键)
       let superAttack = false; // NES 攻击 (A 键)
       if (superStep > 0) {
@@ -531,7 +531,7 @@
         superAttack = true;
       }
 
-      // 动作按键 8 帧轻触缓冲与必杀宏
+      // 动作按键 8 帧轻触缓冲与绝招宏
       const effectiveJump = rawButtons.jump || (aHoldFrames > 0) || superJump;
       if (aHoldFrames > 0) aHoldFrames--;
 
@@ -588,7 +588,7 @@
             mem[0x006A] = 9; // 1P 增援储备保持 9 条命
           }
           if (guideOptions.invincible) {
-            mem[0x04F1] = 0x7F; // 1P 龟壳防护满血 (127点体力，受创与必杀不耗血，杜绝乱写零页指针破坏底部HUD)
+            mem[0x04F1] = 0x7F; // 1P 龟壳防护满血 (127点体力，受创与绝招不耗血，杜绝乱写零页指针破坏底部HUD)
           }
         }
       }
@@ -657,7 +657,7 @@
         }
       }
       else if (b === "x" || b === "ab" || b === "special") {
-        // 正上方 X 键：四只神龟专属大绝招 (快速从 B 到 A 极速连携必杀)
+        // 正上方 X 键：四只神龟专属大绝招 (快速从 B 到 A 极速连携绝招)
         target.ab = !!pressed;
         if (pressed && !isP2) {
           superStep = 15;

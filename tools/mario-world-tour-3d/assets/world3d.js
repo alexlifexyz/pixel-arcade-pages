@@ -1145,9 +1145,21 @@
       state.mode = "playing";
       buildLevel(keepLevel);
       var safeCol = Math.max(2, Math.min(state.mapCols - 10, keepCol));
-      while (safeCol > 2 && (!state.grid[1] || state.grid[1][safeCol] !== 1 || state.grid[1][safeCol - 1] !== 1)) {
+      // 续关落点须地基完整且上方两格无水管/石阶等实体，并避开敌人出生列
+      function isSafeSpawnCol(sc) {
+        if (!state.grid[1] || state.grid[1][sc] !== 1 || state.grid[1][sc - 1] !== 1) return false;
+        for (var yy = GROUND_ROW; yy <= GROUND_ROW + 2; yy++) {
+          if (isSolid(state.grid[yy][sc]) || isSolid(state.grid[yy][sc + 1])) return false;
+        }
+        for (var ei = 0; ei < state.enemies.length; ei++) {
+          if (Math.abs(state.enemies[ei].x - sc) < 2.5) return false;
+        }
+        return true;
+      }
+      while (safeCol > 2 && !isSafeSpawnCol(safeCol)) {
         safeCol--;
       }
+      if (safeCol <= 2) safeCol = 3;
       state.player = makePlayer();
       state.player.x = safeCol + 0.2;
       state.player.invuln = 120;

@@ -33,7 +33,7 @@
   let isMute = false;
   let speedMultiplier = 1;
 
-  // 无限命特权开关 (默认关闭保持原汁原味机台难度，支持双向随时开启/取消)
+  // 通关助力开关 (默认关闭保持原汁原味机台难度，支持双向随时开启/取消)
   let cheatActive = false;
   let savedLives = 2; // 原版 1P 默认 2 (3条命)
 
@@ -268,7 +268,7 @@
       steps++;
     }
 
-    // 特权常驻守护：开启特权时持续锁定 99 命
+    // 通关助力常驻守护：开启时持续保持充足残机
     if (cheatActive && nes && nes.cpu && nes.cpu.mem) {
       if (nes.cpu.mem[0x0034] !== 99) nes.cpu.mem[0x0034] = 99;
       if (nes.cpu.mem[0x0035] !== 99) nes.cpu.mem[0x0035] = 99;
@@ -613,9 +613,9 @@
     }
   };
 
-  // ROM 补丁与 RAM 锁命特权双保险机制
+  // ROM 补丁与 RAM 通关助力双保险机制
   // $c345 处的原指令为: DEC $34, X (0xD6 0x34)
-  // 特权补丁替换为: BIT $34 (0x24 0x34)，死亡不减命
+  // 助力补丁替换为: BIT $34 (0x24 0x34)，死亡不减命
   function applyRomCheatPatch(enable) {
     if (!nes || !nes.rom || !nes.rom.rom) return;
     const lastBank = nes.rom.rom[nes.rom.rom.length - 1];
@@ -637,7 +637,7 @@
     }
   }
 
-  // 绑定第二层独立特权按钮 (#btn-cheat)
+  // 绑定第二层独立助力按钮 (#btn-cheat)
   function bindCheatButton() {
     if (typeof document === "undefined") return;
     const btn = document.getElementById("btn-cheat");
@@ -660,12 +660,12 @@
       const active = coreInstance.toggleCheat();
       if (active) {
         btn.classList.add("is-active");
-        btn.textContent = "无限命";
-        showToast("已激活无限命特权：锁定 99 命 + 战机不坠毁！");
+        btn.textContent = "助力开";
+        showToast("已开启通关助力：残机保持充足，轻松通关！");
       } else {
         btn.classList.remove("is-active");
-        btn.textContent = "特权";
-        showToast("已关闭特权，恢复经典 2 命机台挑战！");
+        btn.textContent = "助力";
+        showToast("已关闭通关助力，恢复经典 2 命机台挑战！");
       }
     }
 

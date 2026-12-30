@@ -1,5 +1,5 @@
 // 《名将》CPS1 驱动 captcomm。画面保持原生宽屏，不改成 4:3。
-// 钻石四键：Y 攻击、B 跳跃、A 必杀（第三键）、X 连发。动作键不触发 START。
+// 钻石四键：Y 攻击、B 跳跃、A 绝招（第三键）、X 连发。动作键不触发 START。
 (function () {
   "use strict";
 
@@ -380,7 +380,7 @@
     actions: [
       { id: "y", label: "攻击", key: "Y" },
       { id: "b", label: "跳跃", key: "B" },
-      { id: "a", label: "必杀", key: "A" },
+      { id: "a", label: "绝招", key: "A" },
       { id: "x", label: "连发", key: "X" }
     ],
     geom: { rf: 0.62, dd: 1.5, hit: 14 },

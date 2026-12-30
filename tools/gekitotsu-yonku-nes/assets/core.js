@@ -1,7 +1,7 @@
 // 激斗四驱车 (Gekitotsu Yonku Battle NES) 核心适配器 (GGEMU_CORE for JSNES)
 // 遵循 AGENTS.md 避坑指南与工业级工程规范：
 // 1. 标准两键红球微拟物摇杆掌机 (layout: "two-button", stick: true，360度全向赛车转向，B 刹车倒车、A 冲撞加速)
-// 2. 双层底栏纯净标准契约 (reset + setMute/isMuted，无虚假特权按钮)
+// 2. 双层底栏纯净标准契约 (reset + setMute/isMuted，无虚假辅助按钮)
 // 3. 59s 立体声录屏分流与四重硬件静音锁
 // 4. 严禁内核私自监听底栏 DOM
 // 5. 开机秒开穿透直出 100% 全彩大标题画面 (严禁开机盲跳 START 导致半成品空框)

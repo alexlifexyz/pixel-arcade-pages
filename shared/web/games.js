@@ -1,7 +1,7 @@
 // shared/web/games.js
 // 网页播放器游戏清单：由 shared/web/sync_games.py 扫描 tools/ 自动生成，请勿手工编辑。
 // 判据：tools/<id>/ 同时有 index.html 与 assets/core.js；新增或删除工程后重新运行同步脚本。
-// 共 242 款。
+// 共 304 款。
 window.WEB_GAMES = [
   {
     "id": "1943-nes",
@@ -33,6 +33,13 @@ window.WEB_GAMES = [
     "desc": "高桥名人的冒险岛 · FC/NES"
   },
   {
+    "id": "adventure2-nes",
+    "title": "冒险岛2",
+    "platform": "FC/NES",
+    "category": "console",
+    "desc": "冒险岛2 · FC/NES"
+  },
+  {
     "id": "adventure3-nes",
     "title": "冒险岛3",
     "platform": "FC/NES",
@@ -40,11 +47,25 @@ window.WEB_GAMES = [
     "desc": "冒险岛3 · FC/NES"
   },
   {
+    "id": "adventure4-nes",
+    "title": "冒险岛4",
+    "platform": "FC/NES",
+    "category": "console",
+    "desc": "冒险岛4 · FC/NES"
+  },
+  {
     "id": "air-traffic-controller-gba",
     "title": "我是航空管制员",
     "platform": "GBA",
     "category": "handheld",
     "desc": "我是航空管制员 · GBA"
+  },
+  {
+    "id": "airforce-delta-2-gba",
+    "title": "战空神鹰2",
+    "platform": "GBA",
+    "category": "handheld",
+    "desc": "战空神鹰2 · GBA"
   },
   {
     "id": "aladdin-nes",
@@ -227,6 +248,13 @@ window.WEB_GAMES = [
     "desc": "魂斗罗Advance · GBA"
   },
   {
+    "id": "contra-alien-wars-gb",
+    "title": "魂斗罗异形战争GB",
+    "platform": "GB",
+    "category": "handheld",
+    "desc": "魂斗罗异形战争GB · GB"
+  },
+  {
     "id": "contra-force-nes",
     "title": "魂斗罗力量",
     "platform": "FC/NES",
@@ -247,6 +275,14 @@ window.WEB_GAMES = [
     "platform": "FC/NES",
     "category": "console",
     "desc": "魂斗罗初代 1988 · FC/NES",
+    "multiplayer": true
+  },
+  {
+    "id": "contra3-sfc",
+    "title": "魂斗罗III 异形战争",
+    "platform": "SFC",
+    "category": "console",
+    "desc": "魂斗罗III 异形战争 · SFC",
     "multiplayer": true
   },
   {
@@ -276,6 +312,13 @@ window.WEB_GAMES = [
     "platform": "GBA",
     "category": "handheld",
     "desc": "古惑狼2：催眠大危机 · GBA"
+  },
+  {
+    "id": "crayon-shinchan-cinema-gba",
+    "title": "蜡笔小新 电影乐园",
+    "platform": "GBA",
+    "category": "handheld",
+    "desc": "蜡笔小新 电影乐园 · GBA"
   },
   {
     "id": "crossfire-nes",
@@ -366,6 +409,13 @@ window.WEB_GAMES = [
     "desc": "大金刚初代 · FC/NES"
   },
   {
+    "id": "doraemon-green-planet-gba",
+    "title": "哆啦A梦 绿之惑星",
+    "platform": "GBA",
+    "category": "handheld",
+    "desc": "哆啦A梦 绿之惑星 · GBA"
+  },
+  {
     "id": "dough-boy-nes",
     "title": "美国大兵",
     "platform": "FC/NES",
@@ -423,11 +473,39 @@ window.WEB_GAMES = [
     "desc": "打鸭子 · FC/NES"
   },
   {
+    "id": "dune2-md",
+    "title": "沙丘2：阿拉基斯之战",
+    "platform": "MD",
+    "category": "console",
+    "desc": "沙丘2：阿拉基斯之战 · MD"
+  },
+  {
+    "id": "elevator-action-nes",
+    "title": "电梯大战",
+    "platform": "FC/NES",
+    "category": "console",
+    "desc": "电梯大战 · FC/NES"
+  },
+  {
     "id": "eliminator-boat-duel-nes",
     "title": "赛艇决战",
     "platform": "FC/NES",
     "category": "console",
     "desc": "赛艇决战 · FC/NES"
+  },
+  {
+    "id": "fengshen-double-spear-nes",
+    "title": "封神榜双火焰枪",
+    "platform": "FC/NES",
+    "category": "console",
+    "desc": "封神榜双火焰枪 · FC/NES"
+  },
+  {
+    "id": "fengshen-fighting-nes",
+    "title": "封神榜格斗版",
+    "platform": "FC/NES",
+    "category": "console",
+    "desc": "封神榜格斗版 · FC/NES"
   },
   {
     "id": "ffta-gba",
@@ -479,6 +557,13 @@ window.WEB_GAMES = [
     "desc": "圣魔之光石 · GBA"
   },
   {
+    "id": "fnf-gba",
+    "title": "周五夜放克",
+    "platform": "GBA",
+    "category": "handheld",
+    "desc": "周五夜放克 · GBA"
+  },
+  {
     "id": "galaga-nes",
     "title": "大蜜蜂",
     "platform": "FC/NES",
@@ -508,11 +593,32 @@ window.WEB_GAMES = [
     "desc": "黄金太阳开启的封印 · GBA"
   },
   {
-    "id": "golden-sun2-gba",
-    "title": "黄金太阳2",
+    "id": "gourmet-kitchen-bento-gba",
+    "title": "美食厨房美味便当",
     "platform": "GBA",
     "category": "handheld",
-    "desc": "黄金太阳2 · GBA"
+    "desc": "美食厨房美味便当 · GBA"
+  },
+  {
+    "id": "gt-advance-3-gba",
+    "title": "GT赛车3",
+    "platform": "GBA",
+    "category": "handheld",
+    "desc": "GT赛车3 · GBA"
+  },
+  {
+    "id": "gta-advance-gba",
+    "title": "侠盗猎车手Advance",
+    "platform": "GBA",
+    "category": "handheld",
+    "desc": "侠盗猎车手Advance · GBA"
+  },
+  {
+    "id": "gta2-gbc",
+    "title": "侠盗猎车手2",
+    "platform": "GBC",
+    "category": "handheld",
+    "desc": "侠盗猎车手2 · GBC"
   },
   {
     "id": "guevara-arcade",
@@ -536,6 +642,20 @@ window.WEB_GAMES = [
     "desc": "加纳战机 · FC/NES"
   },
   {
+    "id": "gundam-hot-scramble-nes",
+    "title": "机动战士Z高达 热战",
+    "platform": "FC/NES",
+    "category": "console",
+    "desc": "机动战士Z高达 热战 · FC/NES"
+  },
+  {
+    "id": "gyakuten1-cn-gba",
+    "title": "逆转裁判1中文版",
+    "platform": "GBA",
+    "category": "handheld",
+    "desc": "逆转裁判1中文版 · GBA"
+  },
+  {
     "id": "gyakuten1-gba",
     "title": "逆转裁判1 GBA",
     "platform": "GBA",
@@ -543,11 +663,25 @@ window.WEB_GAMES = [
     "desc": "逆转裁判1 GBA · GBA"
   },
   {
+    "id": "gyakuten2-cn-gba",
+    "title": "逆转裁判2中文版",
+    "platform": "GBA",
+    "category": "handheld",
+    "desc": "逆转裁判2中文版 · GBA"
+  },
+  {
     "id": "gyakuten2-gba",
     "title": "逆转裁判2",
     "platform": "GBA",
     "category": "handheld",
     "desc": "逆转裁判2 · GBA"
+  },
+  {
+    "id": "gyakuten3-cn-gba",
+    "title": "逆转裁判3中文版",
+    "platform": "GBA",
+    "category": "handheld",
+    "desc": "逆转裁判3中文版 · GBA"
   },
   {
     "id": "gyakuten3-gba",
@@ -637,6 +771,13 @@ window.WEB_GAMES = [
     "multiplayer": true
   },
   {
+    "id": "inuyasha-gba",
+    "title": "犬夜叉 奈落的陷阱",
+    "platform": "GBA",
+    "category": "handheld",
+    "desc": "犬夜叉 奈落的陷阱 · GBA"
+  },
+  {
     "id": "jackal-nes",
     "title": "赤色要塞",
     "platform": "FC/NES",
@@ -650,6 +791,14 @@ window.WEB_GAMES = [
     "platform": "FC/NES",
     "category": "console",
     "desc": "鸟人战队 · FC/NES"
+  },
+  {
+    "id": "jojo-sfc",
+    "title": "JOJO奇妙冒险SFC",
+    "platform": "SFC",
+    "category": "console",
+    "desc": "JOJO奇妙冒险SFC · SFC",
+    "multiplayer": true
   },
   {
     "id": "jurassic-park-3-gba",
@@ -667,11 +816,41 @@ window.WEB_GAMES = [
     "multiplayer": true
   },
   {
+    "id": "kamen-rider-sd-nes",
+    "title": "假面骑士SD",
+    "platform": "FC/NES",
+    "category": "console",
+    "desc": "假面骑士SD · FC/NES"
+  },
+  {
+    "id": "kamen-rider-sd-sfc",
+    "title": "假面骑士SD超任版",
+    "platform": "SFC",
+    "category": "console",
+    "desc": "假面骑士SD超任版 · SFC",
+    "multiplayer": true
+  },
+  {
+    "id": "kamen-rider-sfc",
+    "title": "假面骑士SFC",
+    "platform": "SFC",
+    "category": "console",
+    "desc": "假面骑士SFC · SFC",
+    "multiplayer": true
+  },
+  {
     "id": "kick-master-nes",
     "title": "踢王三周目",
     "platform": "FC/NES",
     "category": "console",
     "desc": "踢王三周目 · FC/NES"
+  },
+  {
+    "id": "kinnikuman-nes",
+    "title": "筋肉人摔跤",
+    "platform": "FC/NES",
+    "category": "console",
+    "desc": "筋肉人摔跤 · FC/NES"
   },
   {
     "id": "kirby-dreamland-gba",
@@ -686,20 +865,6 @@ window.WEB_GAMES = [
     "platform": "GBA",
     "category": "handheld",
     "desc": "星之卡比镜之大迷宫 · GBA"
-  },
-  {
-    "id": "klkd",
-    "title": "恐龙快打",
-    "platform": "CPS1 街机",
-    "category": "arcade",
-    "desc": "恐龙快打 · CPS1 街机"
-  },
-  {
-    "id": "klkd-next",
-    "title": "恐龙快打",
-    "platform": "CPS1 街机",
-    "category": "arcade",
-    "desc": "恐龙快打 · CPS1 街机"
   },
   {
     "id": "klonoa-2-gba",
@@ -724,6 +889,13 @@ window.WEB_GAMES = [
     "multiplayer": true
   },
   {
+    "id": "kof-ex-gba",
+    "title": "拳皇EX：新血",
+    "platform": "GBA",
+    "category": "handheld",
+    "desc": "拳皇EX：新血 · GBA"
+  },
+  {
     "id": "kof-gba",
     "title": "拳皇EX2：咆哮之血",
     "platform": "GBA",
@@ -737,6 +909,34 @@ window.WEB_GAMES = [
     "category": "console",
     "desc": "拳皇 97 经典格斗 · FC/NES",
     "multiplayer": true
+  },
+  {
+    "id": "kof-r1-ngpc",
+    "title": "拳皇R-1",
+    "platform": "NGPC",
+    "category": "handheld",
+    "desc": "拳皇R-1 · NGPC"
+  },
+  {
+    "id": "kof-r2-ngpc",
+    "title": "拳皇R-2",
+    "platform": "NGPC",
+    "category": "handheld",
+    "desc": "拳皇R-2 · NGPC"
+  },
+  {
+    "id": "kof95-gb",
+    "title": "热斗拳皇95",
+    "platform": "GB",
+    "category": "handheld",
+    "desc": "热斗拳皇95 · GB"
+  },
+  {
+    "id": "kof96-gb",
+    "title": "热斗拳皇96",
+    "platform": "GB",
+    "category": "handheld",
+    "desc": "热斗拳皇96 · GB"
   },
   {
     "id": "kungfu-nes",
@@ -759,6 +959,20 @@ window.WEB_GAMES = [
     "platform": "FC/NES",
     "category": "console",
     "desc": "淘金者 · FC/NES"
+  },
+  {
+    "id": "love-hina-advance-gba",
+    "title": "纯情房东俏房客",
+    "platform": "GBA",
+    "category": "handheld",
+    "desc": "纯情房东俏房客 · GBA"
+  },
+  {
+    "id": "magmax-nes",
+    "title": "组合金刚",
+    "platform": "FC/NES",
+    "category": "console",
+    "desc": "组合金刚 · FC/NES"
   },
   {
     "id": "makaimura-nes",
@@ -850,6 +1064,13 @@ window.WEB_GAMES = [
     "platform": "FC/NES",
     "category": "console",
     "desc": "超级马里奥兄弟 · FC/NES"
+  },
+  {
+    "id": "mario-nes-pro",
+    "title": "超级马里奥兄弟典藏版",
+    "platform": "FC/NES",
+    "category": "console",
+    "desc": "超级马里奥兄弟典藏版 · FC/NES"
   },
   {
     "id": "mario-secret-nes",
@@ -1051,6 +1272,13 @@ window.WEB_GAMES = [
     "multiplayer": true
   },
   {
+    "id": "nezha-chuanqi-nes",
+    "title": "哪吒传奇",
+    "platform": "FC/NES",
+    "category": "console",
+    "desc": "哪吒传奇 · FC/NES"
+  },
+  {
     "id": "ninja-cop-gba",
     "title": "忍者刑警",
     "platform": "GBA",
@@ -1077,6 +1305,13 @@ window.WEB_GAMES = [
     "platform": "GBA",
     "category": "handheld",
     "desc": "海贼王 少年路飞 · GBA"
+  },
+  {
+    "id": "operation-c-gb",
+    "title": "魂斗罗GB",
+    "platform": "GB",
+    "category": "handheld",
+    "desc": "魂斗罗GB · GB"
   },
   {
     "id": "pacman-nes",
@@ -1120,6 +1355,13 @@ window.WEB_GAMES = [
     "platform": "GBA",
     "category": "handheld",
     "desc": "宝可梦：叶绿 中文版 · GBA"
+  },
+  {
+    "id": "pokemon-mystery-dungeon-red-gba",
+    "title": "口袋妖怪迷宫红队",
+    "platform": "GBA",
+    "category": "handheld",
+    "desc": "口袋妖怪迷宫红队 · GBA"
   },
   {
     "id": "pokemon-pinball-rs-gba",
@@ -1201,6 +1443,13 @@ window.WEB_GAMES = [
     "desc": "节奏天国 GBA · GBA"
   },
   {
+    "id": "richman-cn-nes",
+    "title": "FC中文大富翁",
+    "platform": "FC/NES",
+    "category": "console",
+    "desc": "FC中文大富翁 · FC/NES"
+  },
+  {
     "id": "road-rash-jailbreak-gba",
     "title": "暴力摩托：越狱",
     "platform": "GBA",
@@ -1243,13 +1492,6 @@ window.WEB_GAMES = [
     "desc": "绿色兵团 · FC/NES"
   },
   {
-    "id": "s1945p-neogeo",
-    "title": "打击者 1945 Plus",
-    "platform": "NeoGeo 街机",
-    "category": "arcade",
-    "desc": "打击者 1945 Plus · NeoGeo 街机"
-  },
-  {
     "id": "saint-seiya-nes",
     "title": "圣斗士星矢黄金传说",
     "platform": "FC/NES",
@@ -1287,6 +1529,20 @@ window.WEB_GAMES = [
     "desc": "三国志3 · SFC"
   },
   {
+    "id": "sd-gundam-world2-nes",
+    "title": "SD高达世界2 胶囊战记",
+    "platform": "FC/NES",
+    "category": "console",
+    "desc": "SD高达世界2 胶囊战记 · FC/NES"
+  },
+  {
+    "id": "sd-gundam-world4-nes",
+    "title": "SD高达世界4 新人类物语",
+    "platform": "FC/NES",
+    "category": "console",
+    "desc": "SD高达世界4 新人类物语 · FC/NES"
+  },
+  {
     "id": "sennen-kazoku-gba",
     "title": "千年家族",
     "platform": "GBA",
@@ -1309,6 +1565,13 @@ window.WEB_GAMES = [
     "multiplayer": true
   },
   {
+    "id": "sf3-9p-nes",
+    "title": "九人街霸",
+    "platform": "FC/NES",
+    "category": "console",
+    "desc": "九人街霸 · FC/NES"
+  },
+  {
     "id": "shaman-king-gba",
     "title": "通灵王：灵魂之主",
     "platform": "GBA",
@@ -1321,6 +1584,13 @@ window.WEB_GAMES = [
     "platform": "GBA",
     "category": "handheld",
     "desc": "光明之魂2 · GBA"
+  },
+  {
+    "id": "sims-bustin-out-gba",
+    "title": "模拟人生纯属意外",
+    "platform": "GBA",
+    "category": "handheld",
+    "desc": "模拟人生纯属意外 · GBA"
   },
   {
     "id": "smb-airman-nes",
@@ -1387,6 +1657,34 @@ window.WEB_GAMES = [
     "desc": "索尼克 Advance · GBA"
   },
   {
+    "id": "sonic-advance2-gba",
+    "title": "索尼克 Advance 2",
+    "platform": "GBA",
+    "category": "handheld",
+    "desc": "索尼克 Advance 2 · GBA"
+  },
+  {
+    "id": "sonic-advance3-gba",
+    "title": "索尼克 Advance 3",
+    "platform": "GBA",
+    "category": "handheld",
+    "desc": "索尼克 Advance 3 · GBA"
+  },
+  {
+    "id": "sonic1-md",
+    "title": "刺猬索尼克",
+    "platform": "MD",
+    "category": "console",
+    "desc": "刺猬索尼克 · MD"
+  },
+  {
+    "id": "sonic2-md",
+    "title": "刺猬索尼克2",
+    "platform": "MD",
+    "category": "console",
+    "desc": "刺猬索尼克2 · MD"
+  },
+  {
     "id": "spiderman-battle-for-ny-gba",
     "title": "蜘蛛侠 纽约之战",
     "platform": "GBA",
@@ -1436,6 +1734,14 @@ window.WEB_GAMES = [
     "desc": "蜘蛛侠六邪回归中文版 · FC/NES"
   },
   {
+    "id": "spiderman-xmen-sfc",
+    "title": "蜘蛛侠与X战警",
+    "platform": "SFC",
+    "category": "console",
+    "desc": "蜘蛛侠与X战警 · SFC",
+    "multiplayer": true
+  },
+  {
     "id": "spiderman2-cn-gbc",
     "title": "蜘蛛侠2邪恶六人组中文",
     "platform": "GBC",
@@ -1462,6 +1768,13 @@ window.WEB_GAMES = [
     "platform": "GBA",
     "category": "handheld",
     "desc": "蜘蛛侠3 · GBA"
+  },
+  {
+    "id": "spongebob-atlantis-gba",
+    "title": "海绵宝宝亚特兰蒂斯",
+    "platform": "GBA",
+    "category": "handheld",
+    "desc": "海绵宝宝亚特兰蒂斯 · GBA"
   },
   {
     "id": "srw-a-gba",
@@ -1498,6 +1811,13 @@ window.WEB_GAMES = [
     "category": "console",
     "desc": "超级魂斗罗 · FC/NES",
     "multiplayer": true
+  },
+  {
+    "id": "super-richman-md",
+    "title": "超级大富翁",
+    "platform": "MD",
+    "category": "console",
+    "desc": "超级大富翁 · MD"
   },
   {
     "id": "sword-of-mana-gba",
@@ -1631,6 +1951,13 @@ window.WEB_GAMES = [
     "desc": "琪露诺大闹蘑菇城 · FC/NES"
   },
   {
+    "id": "transformers-convoy-nes",
+    "title": "变形金刚 擎天柱之谜",
+    "platform": "FC/NES",
+    "category": "console",
+    "desc": "变形金刚 擎天柱之谜 · FC/NES"
+  },
+  {
     "id": "tunshi3-md",
     "title": "吞食天地三",
     "platform": "MD",
@@ -1702,6 +2029,28 @@ window.WEB_GAMES = [
     "multiplayer": true
   },
   {
+    "id": "wolfenstein3d-gba",
+    "title": "3D德军总部",
+    "platform": "GBA",
+    "category": "handheld",
+    "desc": "3D德军总部 · GBA"
+  },
+  {
+    "id": "wolverine-adamantium-rage-sfc",
+    "title": "金刚狼：艾德曼之怒",
+    "platform": "SFC",
+    "category": "console",
+    "desc": "金刚狼：艾德曼之怒 · SFC",
+    "multiplayer": true
+  },
+  {
+    "id": "wolverine-nes",
+    "title": "金刚狼：红白机版",
+    "platform": "FC/NES",
+    "category": "console",
+    "desc": "金刚狼：红白机版 · FC/NES"
+  },
+  {
     "id": "wrecking-crew-nes",
     "title": "拆屋工",
     "platform": "FC/NES",
@@ -1710,11 +2059,96 @@ window.WEB_GAMES = [
     "multiplayer": true
   },
   {
+    "id": "xianjian-gba",
+    "title": "仙剑奇侠传",
+    "platform": "GBA",
+    "category": "handheld",
+    "desc": "仙剑奇侠传 · GBA"
+  },
+  {
+    "id": "xmen-md",
+    "title": "X战警：世嘉初代",
+    "platform": "MD",
+    "category": "console",
+    "desc": "X战警：世嘉初代 · MD"
+  },
+  {
+    "id": "xmen-mutant-academy-gbc",
+    "title": "X战警：变种人学院",
+    "platform": "GBC",
+    "category": "handheld",
+    "desc": "X战警：变种人学院 · GBC"
+  },
+  {
+    "id": "xmen-mutant-apocalypse-sfc",
+    "title": "X战警：变种人末日",
+    "platform": "SFC",
+    "category": "console",
+    "desc": "X战警：变种人末日 · SFC",
+    "multiplayer": true
+  },
+  {
+    "id": "xmen-mutant-wars-gbc",
+    "title": "X战警：变种人战争",
+    "platform": "GBC",
+    "category": "handheld",
+    "desc": "X战警：变种人战争 · GBC"
+  },
+  {
+    "id": "xmen-nes",
+    "title": "X战警：红白机版",
+    "platform": "FC/NES",
+    "category": "console",
+    "desc": "X战警：红白机版 · FC/NES"
+  },
+  {
+    "id": "xmen-official-game-gba",
+    "title": "X战警：官方游戏",
+    "platform": "GBA",
+    "category": "handheld",
+    "desc": "X战警：官方游戏 · GBA"
+  },
+  {
+    "id": "xmen-reign-of-apocalypse-gba",
+    "title": "X战警：天启降临",
+    "platform": "GBA",
+    "category": "handheld",
+    "desc": "X战警：天启降临 · GBA"
+  },
+  {
+    "id": "xmen-wolverines-rage-gbc",
+    "title": "X战警：金刚狼之怒",
+    "platform": "GBC",
+    "category": "handheld",
+    "desc": "X战警：金刚狼之怒 · GBC"
+  },
+  {
+    "id": "xmen2-clone-wars-md",
+    "title": "X战警2 克隆战争",
+    "platform": "MD",
+    "category": "console",
+    "desc": "X战警2 克隆战争 · MD"
+  },
+  {
     "id": "yoshi-island-gba",
     "title": "超级马里奥耀西岛",
     "platform": "GBA",
     "category": "handheld",
     "desc": "超级马里奥耀西岛 · GBA"
+  },
+  {
+    "id": "yugioh-dark-duel-stories-gbc",
+    "title": "游戏王 暗界决斗记",
+    "platform": "GBC",
+    "category": "handheld",
+    "desc": "游戏王 暗界决斗记 · GBC"
+  },
+  {
+    "id": "yugioh-eternal-duelist-gba",
+    "title": "游戏王 永久决斗者之魂",
+    "platform": "GBA",
+    "category": "handheld",
+    "desc": "游戏王 永久决斗者之魂 · GBA"
   },
   {
     "id": "yuyu-hakusho-md",
@@ -1737,5 +2171,12 @@ window.WEB_GAMES = [
     "platform": "FC/NES",
     "category": "console",
     "desc": "塞尔达传说初代 · FC/NES"
+  },
+  {
+    "id": "zelda2-nes",
+    "title": "塞尔达林克的冒险",
+    "platform": "FC/NES",
+    "category": "console",
+    "desc": "塞尔达林克的冒险 · FC/NES"
   }
 ];

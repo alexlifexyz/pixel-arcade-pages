@@ -634,12 +634,15 @@
         // 方案 A：关键物理硬件白名单区间 (跳过 96KB 屏幕临时像素缓存 0x8C000-0xA4000，跳过 0x200000 后的音频/堆栈)
         var SAFE_RANGES = [
           { start: 0x0000C000, end: 0x00018000 }, // 48KB: CPU寄存器/定时器/硬件控制位
-          { start: 0x0018C000, end: 0x001D5000 }  // 45KB: NGPC Main RAM / VRAM / Sprites / Palette
+          { start: 0x0018C000, end: 0x001D5000 }, // 292KB: NGPC Main RAM / VRAM / Sprites / Palette
+          { start: 0x001EC000, end: 0x001ED000 }, // 4KB: NGPC 辅助控制状态
+          { start: 0x00644000, end: 0x00645000 }  // 4KB: NGPC Z80/T6W28 音频核心状态（修复读档静音）
         ];
 
         var dirtyPages = [];
         for (var r = 0; r < SAFE_RANGES.length; r++) {
           var range = SAFE_RANGES[r];
+          if (range.end > baseSnapshot.length || range.end > cur.length) continue;
           for (var p = range.start; p < range.end; p += PAGE) {
             var isDiff = false;
             for (var i = 0; i < PAGE; i++) {
@@ -716,11 +719,14 @@
           // 新版 V4 极速直出通道：只重置白名单关键硬件区，绝不碰 7MB 庞大全堆
           var SAFE_RANGES = [
             { start: 0x0000C000, end: 0x00018000 },
-            { start: 0x0018C000, end: 0x001D5000 }
+            { start: 0x0018C000, end: 0x001D5000 },
+            { start: 0x001EC000, end: 0x001ED000 },
+            { start: 0x00644000, end: 0x00645000 }
           ];
           for (var r = 0; r < SAFE_RANGES.length; r++) {
             var s = SAFE_RANGES[r].start;
             var len = SAFE_RANGES[r].end - s;
+            if (s + len > baseSnapshot.length || s + len > mod.HEAPU8.length) continue;
             mod.HEAPU8.set(baseSnapshot.subarray(s, s + len), s);
           }
 

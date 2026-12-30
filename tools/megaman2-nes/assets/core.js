@@ -15,7 +15,7 @@
  * 7. 开机秒开穿透机制: 30帧步进 + 8帧START脉冲 + 25帧预热步进，直出全彩大标题
  * 8. Web Audio 全手势破冰与 59s / 32MB 录屏音频闭环 (connectRecordingAudio 返回有效音轨)
  * 9. 即时存档/读档标准契约 (exportState / importState / saveState / loadState)
- * 10. 保持原汁原味机台纯净逻辑，零虚假特权
+ * 10. 保持原汁原味机台纯净逻辑，纯原味机台逻辑
  */
 
 (function() {
